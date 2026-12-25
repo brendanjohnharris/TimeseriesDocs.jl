@@ -1,10 +1,13 @@
 # ! https://github.com/MakieOrg/Makie.jl/blob/master/docs/attrdocs_block.jl
 
+# `Documenter.iscode` stopped accepting a `Regex` in Documenter 1.20, so match the info string here.
+isblock(node, lang) = node.element isa MarkdownAST.CodeBlock && occursin(lang, node.element.info)
+
 abstract type AttrdocsBlocks <: Documenter.Expanders.NestedExpanderPipeline end
 
 Documenter.Selectors.order(::Type{AttrdocsBlocks}) = 8.0 # like @example
 function Documenter.Selectors.matcher(::Type{AttrdocsBlocks}, node, page, doc)
-    Documenter.iscode(node, r"^@attrdocs")
+    isblock(node, r"^@attrdocs")
 end
 
 # this type is just for a helper node which we can push child elements to that are
@@ -95,7 +98,7 @@ abstract type ShortDocsBlocks <: Documenter.Expanders.NestedExpanderPipeline end
 
 Documenter.Selectors.order(::Type{ShortDocsBlocks}) = 3.0 # like @docs
 function Documenter.Selectors.matcher(::Type{ShortDocsBlocks}, node, page, doc)
-    Documenter.iscode(node, r"^@shortdocs")
+    isblock(node, r"^@shortdocs")
 end
 
 function unlink_with_all_following_siblings!(node)

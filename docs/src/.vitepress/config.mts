@@ -22,8 +22,25 @@ const navTemp = {
     nav: 'REPLACE_ME_DOCUMENTER_VITEPRESS',
 }
 
+const sidebarTemp = {
+    sidebar: 'REPLACE_ME_DOCUMENTER_VITEPRESS',
+}
+
+// Documenter links to an index page as "/X/index", but VitePress knows the page as "/X/". Without
+// this, the page is not marked in the menus, and its "Next page" is the home page.
+const fixIndex = (entries: any[]): any[] => entries.map(({ link, items, ...rest }) => ({
+    ...rest,
+    ...(link && { link: link.replace(/\/index$/, '/') }),
+    ...(items && { items: fixIndex(items) }),
+}))
+
+// Fold every package except that of the current page, which VitePress opens by itself
+const sidebar = fixIndex(sidebarTemp.sidebar as any).map((entry) => (
+    entry.items ? { ...entry, collapsed: true } : entry
+))
+
 const nav = [
-    ...navTemp.nav,
+    ...fixIndex(navTemp.nav as any),
     // {
     //     component: 'VersionPicker'
     // }
@@ -93,7 +110,7 @@ export default defineConfig({
             }
         },
         nav,
-        sidebar: 'REPLACE_ME_DOCUMENTER_VITEPRESS',
+        sidebar,
         editLink: 'REPLACE_ME_DOCUMENTER_VITEPRESS',
         socialLinks: [
             { icon: 'github', link: 'REPLACE_ME_DOCUMENTER_VITEPRESS' }

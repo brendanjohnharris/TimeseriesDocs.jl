@@ -4,11 +4,8 @@ CurrentModule = TimeseriesTools
 
 # [TimeseriesTools.jl](https://www.github.com/brendanjohnharris/TimeseriesTools.jl)
 
-`TimeseriesTools.jl` is the top-level package of the `Timeseries*` family. It bundles a
-core data model with a collection of analysis routines, and re-exports both
-[`TimeseriesBase.jl`](https://github.com/brendanjohnharris/TimeseriesBase.jl) (the type
-hierarchy, IO, and basic utilities) and [`Normalization.jl`](https://github.com/brendanjohnharris/Normalization.jl).
-Heavier analysis lives behind package extensions, so the core load stays light.
+`TimeseriesTools` is the main package of the `Timeseries*` family: a data type for time series, and the
+functions that analyze such series.
 
 ## Installation
 
@@ -17,31 +14,32 @@ using Pkg
 Pkg.add("TimeseriesTools")
 ```
 
-## Package map
+`TimeseriesTools` needs Julia 1.11 or later.
 
-| Layer | Source | What it provides |
-|---|---|---|
-| Core types and utilities | [`TimeseriesBase`](base/timeseries.md) (re-exported) | `Timeseries`, `Spectrum`, custom dimensions, `times`/`samplingrate`, `coarsegrain`/`buffer`/`window`, derivatives, IO |
-| Tools (this package) | [`TimeseriesTools`](analysis/spectra.md) | Spectra, spike trains, MAPPLE spectral fitting, and a thin dispatch layer for the extensions below |
-| Optional extensions | Loaded by `using X` | DSP filtering, wavelets, interpolation/resampling, complexity, … see [Extensions](extensions.md) |
-| Plotting | [`TimeseriesMakie`](../TimeseriesMakie/index.md) | Makie recipes for series, spectra, spike rasters, trajectories |
+## Packages
 
-## Sections
+`using TimeseriesTools` also gives you the functions of the packages marked "yes" in this table. For example,
+`dims`, `lookup`, and the selectors `At`, `Near`, and `..` come from `DimensionalData`. The other packages are
+separate: install and load them yourself.
 
-- [Tutorial](tutorial.md): build a time series, take a spectrum, resample, plot.
-- **Core types and utilities** (re-exported from `TimeseriesBase`):
-  - [Arrays and dimensions](base/arrays.md), [Time series](base/timeseries.md), [Spectra](base/spectra.md)
-  - [Unitful integration](base/unitful.md), [Dates](base/dates.md)
-  - [Utilities](base/utils.md), [Operators](base/operators.md), [IO](base/io.md)
-- **Analysis** (provided by `TimeseriesTools` and its extensions):
-  - [Spectra and spectrograms](analysis/spectra.md), [Filtering and analytic signals](analysis/filtering.md)
-  - [Data wrangling: imputation, interpolation, and resampling](analysis/interpolation.md)
-  - [Spike trains](analysis/spiketrains.md), [Surrogates](analysis/surrogates.md) (separate package)
-  - [Peaks and spectral fitting](analysis/peaks.md), [Statistics](analysis/stats.md)
-- [Extensions reference](extensions.md): which `using` enables which capability.
+| Contents | Package | Included |
+|:---|:---|:---|
+| [Labeled arrays](base/arrays.md) | [`DimensionalData`](https://github.com/rafaqz/DimensionalData.jl) | yes |
+| [Time series](base/timeseries.md), [spectrum arrays](base/spectra.md), [sampling, windows, and derivatives](base/utils.md), and [files](base/io.md) | [`TimeseriesBase`](https://github.com/brendanjohnharris/TimeseriesBase.jl) | yes |
+| [Spectra](analysis/spectra.md), [spectral fits](analysis/peaks.md), and [spike trains](analysis/spiketrains.md) | `TimeseriesTools` | yes |
+| [Normalization](../Normalization/index.md) | [`Normalization`](https://github.com/brendanjohnharris/Normalization.jl) | yes |
+| [Features](analysis/features.md) that describe a series by a short vector, for example for classification | `Catch22`, `TimeseriesFeatures`, and others | no |
+| [Surrogate data](analysis/surrogates.md): randomized copies of spike trains, multivariate series, and N-dimensional arrays | `TimeseriesToolsSurrogates` | no |
+| [Plots](../TimeseriesMakie/index.md) of series, spectra, spike rasters, and trajectories | `TimeseriesMakie` | no |
 
-## Where to next?
+Some functions of `TimeseriesTools` work only after you load another package, so that `TimeseriesTools`
+itself stays light to load. For example, filters need `DSP`. Other examples are wavelets, resampling,
+point processes, and the bootstrap: see [Extensions](extensions.md).
 
-[TimeseriesMakie](../TimeseriesMakie/index.md) provides Makie recipes for time series,
-spectra, spike rasters, and trajectories. See the [Tutorial](tutorial.md) for an
-end-to-end walkthrough.
+## Next pages
+
+- [Tutorial](tutorial.md): make a time series, compute its spectrum, resample it, filter it, and plot the
+  results.
+- [Time series](base/timeseries.md): make a series from your own values and times.
+- [TimeseriesMakie](../TimeseriesMakie/index.md): plot time series, spectra, spike rasters, and
+  trajectories.

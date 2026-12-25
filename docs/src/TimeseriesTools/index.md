@@ -21,6 +21,8 @@ using Pkg
 Pkg.add("TimeseriesTools")
 ```
 
+`TimeseriesTools` needs Julia 1.11 or later.
+
 ## Package map
 
 | Layer | Source | What it provides |
@@ -28,6 +30,7 @@ Pkg.add("TimeseriesTools")
 | Core types and utilities | [`TimeseriesBase`](base/timeseries.md) (re-exported) | `Timeseries`, `Spectrum`, custom dimensions, `times`/`samplingrate`, `coarsegrain`/`buffer`/`window`, derivatives, IO |
 | Tools (this package) | [`TimeseriesTools`](analysis/spectra.md) | Spectra, spike trains, MAPPLE spectral fitting, and a thin dispatch layer for the extensions below |
 | Optional extensions | Loaded by `using X` | DSP filtering, wavelets, interpolation/resampling, point processes, bootstrap, … see [Extensions](extensions.md) |
+| Features | [`Catch22`, `TimeseriesFeatures` and others](analysis/features.md) (separate packages) | Sets of summary statistics that describe each series by a short vector, e.g. for classification |
 | Surrogates | [`TimeseriesToolsSurrogates`](analysis/surrogates.md) (separate package) | Spike-train, multivariate and N-dimensional surrogate data, dispatching on the types above |
 | Plotting | [`TimeseriesMakie`](../TimeseriesMakie/index.md) | Makie recipes for series, spectra, spike rasters, trajectories |
 
@@ -43,6 +46,7 @@ Pkg.add("TimeseriesTools")
   - [Data wrangling: imputation, interpolation, and resampling](analysis/interpolation.md)
   - [Spike trains](analysis/spiketrains.md), [Surrogates](analysis/surrogates.md) (separate package)
   - [Peaks and spectral fitting](analysis/peaks.md), [Statistics](analysis/stats.md)
+  - [Feature extraction](analysis/features.md) (separate packages)
 - [Extensions reference](extensions.md): which `using` enables which capability, across the
   whole package family.
 

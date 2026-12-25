@@ -10,7 +10,7 @@ A flexible mapping framework for Julia that provides different parallel backends
 
 - **Multiple backends**: `Sequential`, `Threaded`, `OhMyThreaded`, `Polyestered`, `Asyncmap`, distributed `Pmap`, and `Daggermap` execution
 - **Progress tracking**: `LogLogger`, `ProgressLogger`, `TermLogger`, `QualityLogger`, a `CallbackLogger` for programmatic sinks, and a `CompositeLogger` to combine them
-- **Resource monitoring**: `Monitor` records each map's wall time and allocations at no per-element cost
+- **Resource monitoring**: `Monitor` records the wall time and allocations of a map at no per-element cost
 - **Nested array support**: Map over specific leaf types in nested array structures
 - **Cartesian (and arbitrary) expansions**: Easy combinatorial iteration over inputs
 - **Tuple / NamedTuple inputs**: Map over `Tuple`s and `NamedTuple`s, returning the same shape
@@ -36,7 +36,7 @@ C_progress = Chart(Threaded(), LogLogger(10))
 y_progress = map(sqrt, C_progress, x)
 ```
 
-You can also pass a `Backend` or `Progress` value (or even the bare type) directly to `map`, and a default `Chart` wrapping it will be constructed for you:
+You can also pass a backend or a logger directly to `map`, and a default `Chart` around it is constructed for you. Keep the parentheses: write `Threaded()`, not `Threaded`.
 
 ```@example MoreMaps
 using MoreMaps
@@ -56,7 +56,7 @@ A `Chart` is parameterised by four things:
 - `leaf`: The element type where recursion terminates, used for mapping nested arrays. Stored as a type parameter rather than a field.
 - `expansion`: Determines how the input iterables are combined (e.g. Cartesian product). Either `NoExpansion()` or a `Function`.
 
-A chart can be constructed using keywords or arbitrary-order positional arguments. The default `Chart()` reproduces `Base.map()`, and is constructed as:
+A chart can be constructed using keywords or arbitrary-order positional arguments. The default `Chart()` applies the function to each element in order, like `Base.map`, and is constructed as:
 
 ```julia
 C = Chart(backend   = Sequential(),    # No parallel execution; similar to Base.map
@@ -93,6 +93,12 @@ map(x -> x^2, Chart(), (1, 2, 3))             # -> Tuple
 map(x -> x^2, Chart(), (a = 1, b = 2, c = 3)) # -> NamedTuple
 ```
 
+A `map` with a `Chart` differs from `Base.map` in three ways:
+
+- The element type of the output is inferred from the function and the element types of the inputs, not from the results: `map(identity, Chart(), Any[1, 2.5])` returns a `Vector{Any}`, where `Base.map` returns a `Vector{Real}`. A function that uses a non-constant global variable can also give a `Vector{Any}`: declare the variable `const`, or narrow the result with `identity.(y)`.
+- The inputs must all be arrays, all be tuples, or all be named tuples. `collect` a generator, a `zip`, or a dictionary first.
+- The first input sets the length of the output. Extra elements of the other inputs are ignored without a warning, and a shorter input throws a `BoundsError`.
+
 See the following pages for details on configuring a `Chart`:
 
 - [Backends](backends.md) - Execution strategies (`Sequential`, `Threaded`, `OhMyThreaded`, `Polyestered`, `Asyncmap`, `Pmap`, `Daggermap`), and when to use each
@@ -100,6 +106,19 @@ See the following pages for details on configuring a `Chart`:
 - [Leaves](leaf.md) - Nested array handling
 - [Expansions](expansion.md) - Cartesian product and custom iterations
 - [Extending MoreMaps](interface.md) - Writing your own backend or progress logger
+
+## Time series
+
+The output has the dimensions of the first input, so an array from `TimeseriesTools` keeps its labels. To run an analysis on every channel of a recording in parallel, map over its slices:
+
+```@example MoreMaps
+using TimeseriesTools
+ts = Timeseries(randn(1000, 4), (0:999) * 0.01, Var(1:4))    # 4 channels
+S = map(x -> powerspectrum(x, 0.5), Chart(Threaded()), eachslice(ts; dims = Var))
+S[Var = At(2)]    # the spectrum of channel 2
+```
+
+`stack(S)` joins the spectra into one array with dimensions `𝑓` and `Var`.
 
 ## Related packages
 

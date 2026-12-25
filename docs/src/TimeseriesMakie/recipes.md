@@ -21,6 +21,14 @@ Makie.set_theme!(Foresight.foresight())
 
 # Recipes
 
+The examples on this page use:
+
+```julia
+using TimeseriesMakie, CairoMakie, TimeseriesTools, Random
+```
+
+The figures are drawn with the [Foresight](https://github.com/brendanjohnharris/Foresight.jl) theme, so
+the colors differ from the Makie defaults.
 
 ## Trajectory
 
@@ -45,7 +53,7 @@ trajectory!(ax, x, y)
 ax = Axis(f[1, 2], title = "Speed")
 trajectory!(ax, x, y; color = :speed)
 
-# * Alpha
+# * Time
 ax = Axis(f[2, 1], title = "Time")
 trajectory!(ax, x, y; color = :time)
 
@@ -55,6 +63,9 @@ trajectory!(ax, x, y, x .* y; color = :speed)
 
 f
 ```
+
+`:speed` is the distance between consecutive points, and `:time` the index of each point. Neither takes
+the time stamps of a series into account.
 
 ## Shadows
 
@@ -78,6 +89,10 @@ shadows!(ax, x, y, z; limits, linewidth = 0.5)
 
 f
 ```
+
+`swapshadows` sets the pane that receives each shadow: `true` is the upper limit of that axis, and
+`false` the lower. The default is `(true, true, false)`. Change an entry if a rotated `Axis3` shows the
+opposite pane.
 
 ## Traces
 
@@ -108,6 +123,15 @@ Colorbar(f[1, 6], p)
 f
 ```
 
+`spacing` shifts each column relative to the previous one, and `offset` multiplies that shift, so
+`offset` has no effect at the default `spacing = 0`:
+
+- A number shifts each column up by that much, in data units.
+- `:even` uses the same step for every column. Columns that overlap in value, as here, are stacked
+  downwards, with the first on top. The step is set by the pair of neighbors that overlaps the least, so
+  raise `offset` when the amplitudes differ.
+- `:close` places each column just above the one before, so that the two touch at one point.
+
 ## Trail
 
 ```@shortdocs; canonical=false
@@ -128,7 +152,7 @@ trail!(ax, x, y)
 
 # * Colormap
 ax = Axis(f[1, 2], title = "Colormap")
-trail!(ax, x, y; color = 1:500)
+trail!(ax, x, y; color = eachindex(x))
 
 # * Alpha
 ax = Axis(f[2, 1], title = "Alpha^3")
@@ -171,9 +195,10 @@ kinetic(x, sin.(x))
 
 ### Width profiles
 
-`linewidth` chooses what the width follows, one value per point, scaled by `linewidthscale`.
+`linewidth` chooses what the width follows, and `linewidthscale` multiplies the result.
 `:x` and `:y` follow that coordinate, mapped onto `widthrange`; a number holds the width
-constant; and `:curv`, the default, draws as wide as the curve has room for.
+constant; and `:curv`, the default, draws as wide as the curve has room for. A vector of widths is
+not accepted.
 
 ```@example TimeseriesMakie
 x = range(-2π, 2π, length = 400)
@@ -188,8 +213,9 @@ end
 f
 ```
 
-The other three modes fill this one in, because nothing stops them asking for a width the
-oscillation has no room for; `:curv` is the only one that leaves the signal readable.
+The other modes take no account of neighboring strands: the wide end of `:x` merges the last cycles,
+and a constant width has to be chosen to suit the densest passage. `:curv` adapts to the room at each
+point.
 
 ### Crowding
 
@@ -241,9 +267,9 @@ into a dense passage and the stroke fattens as its structure becomes resolvable.
 `geometry` chooses how the stroke is drawn. It is read once when the plot is built, so
 changing it afterwards has no effect.
 
-`:mesh` builds a triangle strip in pixel space, tapering each interval linearly between its
-end widths and rounding the joins and caps. `:segments` draws one `linesegments` per
-interval, each at a single width, with the joints left to `linecap`.
+`:mesh` builds the stroke in pixel space, tapering each interval linearly between its end widths
+and rounding the joins and caps. `:segments` draws each interval at a single width and leaves the
+joints to `linecap`. Of the two, only `:mesh` accepts one color per point.
 
 ```@example TimeseriesMakie
 smooth_x = range(-2π, 2π, length = 200)
@@ -291,8 +317,9 @@ WGLMakie stroke that natively and draw much as `:mesh` does, so `:auto` (the def
 within one path and throws rather than choosing a single width for the line, so `:lines` is
 not drawn above.
 
-Widths are pixel counts under every geometry, so a stroke keeps its thickness as the axis is
-zoomed, and only the points set the axis limits.
+Widths are in pixels under every geometry, and only the points set the axis limits. A width from `:x`,
+`:y`, or a number stays the same when the axis is zoomed; a `:curv` width is measured again, as
+described above.
 
 ## Spike raster
 
@@ -324,8 +351,19 @@ spikeraster!(ax, spikes; sortby = first)
 f
 ```
 
-With `TimeseriesTools` loaded, a binary `ToolsArray` spike train can be passed directly and
-the time axis is read from its `𝑡` lookup.
+With `TimeseriesTools` loaded, `spikeraster`, `psth`, and `ratemap` also accept a labeled `Bool`
+matrix over time and neuron, in either order, and read the time axis from its `𝑡` lookup.
+
+One-dimensional [spike trains](../TimeseriesTools/analysis/spiketrains.md) are not converted, so pass
+the spike times instead. `psth` of a single train and `spikeraster` of a vector of trains give no error,
+but take the values of the trains (all `true`) as spike times.
+
+```julia
+spikeraster(spiketimes.(trains))            # trains is a vector of spike trains
+psth(reduce(vcat, spiketimes.(trains)))
+```
+
+If the spike times have units, pass `ustripall.(spiketimes.(trains))` to `spikeraster`.
 
 ## PSTH
 
@@ -343,6 +381,15 @@ ax = Axis(f[1, 2]; title = "Per neuron, wider bins", xlabel = "Time (s)")
 psth!(ax, reduce(vcat, spikes); binwidth = 0.5, nneurons = length(spikes))
 
 f
+```
+
+The bins start at the earliest spike, and no keyword moves them, so a stimulus at time 0 usually falls
+inside a bin. For fixed edges, use the histogram of Makie and weight each spike by the inverse of the
+bin width:
+
+```julia
+t = reduce(vcat, spikes)            # all spike times, relative to the stimulus
+hist(t; bins = -0.5:0.1:1, weights = fill(1 / 0.1, length(t)))    # spikes / s
 ```
 
 ## Rate map
@@ -369,8 +416,19 @@ Colorbar(f[1, 3], p)
 f
 ```
 
-A raw spike mask is mostly empty, so an unbinned rate map is hard to read; `binwidth` averages
-over that many time columns and recovers the per-neuron rate.
+A raw spike mask is mostly empty, so an unbinned rate map is hard to read; `binwidth` averages over
+that many time columns, and leaves out the columns at the end that do not fill a bin. Each cell is then
+the fraction of samples that hold a spike. To map a rate in Hz, multiply the mask by the sampling rate.
+The mask holds at most one spike per sample, so use samples short enough to separate the spikes.
+Pass the times first to label the time axis in seconds:
+
+```@example TimeseriesMakie
+f = Figure(size = (430, 300))
+ax = Axis(f[1, 1]; xlabel = "Time (s)", ylabel = "Neuron")
+p = ratemap!(ax, (1:1000) ./ 100, S .* 100; binwidth = 50)
+Colorbar(f[1, 2], p; label = "Rate (Hz)")
+f
+```
 
 ## Spectrum
 
@@ -402,15 +460,24 @@ spectrumplot!(ax, spectrum(X))
 f
 ```
 
-`peaks` ranks candidates by prominence, and a candidate must be maximal over `pwindow`
-samples to be considered at all. The default window of 10 is wide enough to miss a peak in a
-finely resolved spectrum, as the 10 Hz component is here unless `pwindow` is lowered.
+`peaks` ranks candidates by prominence. A candidate must be the largest value within `pwindow` samples
+on either side, so no peak is found closer than `pwindow` samples to either end. The window counts samples,
+not hertz: `spectrum(x)` has a step of 1 Hz here, so the default of 10 spans 10 Hz on each side and
+misses the 10 Hz component. Lower `pwindow`, as above, or resolve the spectrum more finely:
+`spectrum(x, 0.25)` has a step of 0.25 Hz, and the default then finds both peaks.
 
-A multivariate spectrum is reduced to a line and a band, by default the median and the
-interquartile range across columns; `average` and `width` replace either.
+`annotate = true` labels each peak with its frequency. A pair of functions labels both coordinates and
+formats them, for example `annotate = (f -> round(f; digits = 1), y -> round(y; digits = 2))`.
 
-[`plotspectrum`](@ref) wraps the same recipe and sets the log scales, limits and labels
-itself, so the axis above can be left to it:
+A multivariate spectrum is reduced to a line and a band, by default the median and the interquartile
+range across columns. `average` replaces the median. `width` takes a number (the full width of the
+band), a pair of distances below and above the line, or a pair of functions that return the lower and
+the upper bound at each frequency. A single function, such as `std`, draws no band.
+
+[`plotspectrum`](@ref) wraps the same recipe and sets the log scales, limits, and labels itself, so the
+axis needs no setup. The argument must be a spectrum: `plotspectrum(x)` throws an error for a time
+series. To draw into an existing axis, use `plotspectrum!(ax, spectrum(x))`. The axis labels are always
+replaced, so set your own after the call, for example `ax.xlabel = "Frequency (Hz)"`.
 
 ```@example TimeseriesMakie
 plotspectrum(spectrum(x); peaks = 2, pwindow = 5)

@@ -13,6 +13,7 @@ using TimeseriesToolsSurrogates
 # symbol renders blank, since the docstring lives in a module that was never loaded.
 using DSP                 # TimeseriesTools' DSPExt: filters, analytic signal, phasestitch, downsample
 using DataInterpolations  # DataInterpolationsExt: interpolate, resample, upsample, impute
+using DataInterpolationsND # DataInterpolationsNDExt: joint interpolation over several axes
 using Distributions       # DistributionsExt: pointprocess!, gammarenewal
 using ContinuousWavelets  # ContinuousWaveletsExt: waveletspectrogram
 using Autocorrelations    # AutocorrelationsExt: fftacf, dotacf, msdist
@@ -127,6 +128,7 @@ timeseriestools = [
         "Surrogates" => "TimeseriesTools/analysis/surrogates.md",
         "Peaks and spectral fitting" => "TimeseriesTools/analysis/peaks.md",
         "Statistics" => "TimeseriesTools/analysis/stats.md",
+        "Feature extraction" => "TimeseriesTools/analysis/features.md",
     ],
     "Extensions reference" => "TimeseriesTools/extensions.md",
     "Changelog" => "TimeseriesTools/changelog.md",
@@ -168,6 +170,7 @@ pages = [
 extensions = [
     (TimeseriesTools, :DSPExt),
     (TimeseriesTools, :DataInterpolationsExt),
+    (TimeseriesTools, :DataInterpolationsNDExt),
     (TimeseriesTools, :OptimExt),
     (TimeseriesMakie, :TimeseriesToolsExt),
     (MoreMaps, :DaggerExt),

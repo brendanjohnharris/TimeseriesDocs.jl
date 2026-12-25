@@ -2,11 +2,14 @@
 Autocorrelations = "b9118d5e-f165-4cbd-b2ae-b030566b7b26"
 Bootstrap = "e28b5b4c-05e8-5b66-bc03-6f0c0a0a06e0"
 CairoMakie = "13f3f980-e62b-5c42-98c6-ff1f3baf88f0"
+Catch22 = "acdeb78f-3d39-4310-8fdf-6d75c17c6d5a"
 ContinuousWavelets = "96eb917e-2868-4417-9cb6-27e7ff17528f"
 DSP = "717857b8-e6f2-59f4-9121-6e50c889abd2"
 Dagger = "d58978e5-989f-55fb-8d15-ea34adc7bf54"
 DataInterpolations = "82cc6244-b520-54b8-b5a6-8a565e85f1d0"
+DataInterpolationsND = "4f1ef021-621a-47a5-ac8a-95402a2d1ea8"
 Dates = "ade2ca70-3891-5945-98fb-dc099432e06a"
+DelimitedFiles = "8bb1440f-4735-579b-a4ab-409b98df4dab"
 DimensionalData = "0703355e-b756-11e9-17c0-8b28908087d0"
 Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
 Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
@@ -27,6 +30,7 @@ Statistics = "10745b16-79ce-11e8-11f9-7d13ad32a3b2"
 Term = "22787eb5-b846-44ae-b979-8e399b8463ab"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 TimeseriesBase = "c2aba7f5-82a4-4c45-a741-402bb41ee238"
+TimeseriesFeatures = "f3112013-b923-4dfa-b867-8806c885f823"
 TimeseriesMakie = "5e3e9a77-7bbf-480c-931c-0802e2453f5a"
 TimeseriesTools = "380cddd1-6ef2-46ca-b087-e7151fb095ff"
 TimeseriesToolsSurrogates = "0b265304-07a5-4112-bf84-11fee2482c98"
@@ -34,9 +38,11 @@ Unitful = "1986cc42-f94f-5a68-af5c-568840ba703d"
 YAML = "ddb6d928-2868-570f-bddf-ab3f9cf99eb6"
 
 [sources]
+Catch22 = {rev = "main", url = "https://github.com/brendanjohnharris/Catch22.jl"}
 MoreMaps = {rev = "main", url = "https://github.com/brendanjohnharris/MoreMaps.jl"}
 Normalization = {rev = "main", url = "https://github.com/brendanjohnharris/Normalization.jl"}
 TimeseriesBase = {rev = "main", url = "https://github.com/brendanjohnharris/TimeseriesBase.jl"}
+TimeseriesFeatures = {rev = "main", url = "https://github.com/brendanjohnharris/TimeseriesFeatures.jl"}
 TimeseriesMakie = {rev = "main", url = "https://github.com/brendanjohnharris/TimeseriesMakie.jl"}
 TimeseriesTools = {rev = "main", url = "https://github.com/brendanjohnharris/TimeseriesTools.jl"}
 TimeseriesToolsSurrogates = {rev = "main", url = "https://github.com/brendanjohnharris/TimeseriesToolsSurrogates.jl"}

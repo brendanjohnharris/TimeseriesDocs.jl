@@ -16,9 +16,15 @@ S = powerspectrum(x, 0.1)        # see Spectra and spectrograms
 S isa UnivariateSpectrum, dims(S)
 ```
 
-[`Spectrum`](@ref) is the constructor for assembling a spectrum directly from values and
-a frequency lookup; in practice spectra are most often produced by
-[`powerspectrum`](../analysis/spectra.md), `energyspectrum`, or `waveletspectrogram`.
+Most spectra come from [`powerspectrum`](../analysis/spectra.md), `energyspectrum`, or
+`waveletspectrogram`. [`Spectrum`](@ref) assembles one directly. It takes the frequencies first and
+the values second, the reverse of `Timeseries(x, t)`, and swapping them gives no error:
+
+```@example spec
+P = Spectrum(0.0:0.5:2.0, [0.1, 0.4, 0.9, 0.4, 0.1])
+P isa UnivariateSpectrum
+```
+
 [`freqs`](@ref) returns the frequency lookup, as [`times`](@ref) does for time.
 
 ```@example spec
@@ -39,7 +45,7 @@ The aliases follow the same pattern as the spectra:
 |---|---|
 | `AbstractSpectrogram` | `(𝑡, 𝑓, ...)` |
 | `RegularSpectrogram` | as above, with a regularly sampled time axis |
-| `MultivariateSpectrogram` | `(𝑡, 𝑓, Var)`: one spectrogram per variable |
+| `MultivariateSpectrogram` | `(𝑡, 𝑓, Var)`, or another third dimension: one spectrogram per variable |
 
 `waveletspectrogram` returns a `RegularSpectrogram`; see
 [Spectra and spectrograms](../analysis/spectra.md#Wavelet-spectrograms).

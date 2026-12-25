@@ -37,9 +37,9 @@ A backend is a subtype of `MoreMaps.Backend`. To add a new backend `MyBackend`:
    - `idxs`: the iteration indices (length is the total work count).
    - `xs`: leaf views over each input iterable.
 
-   The logger lifecycle (`init_log!` / `close_log!`) and exception safety are handled by `_run_map`.
+   `_run_map` opens the logger before the kernel and closes it afterwards, also if the kernel throws. The kernel must wait for every task it starts, which `@sync` does even when one of them throws.
 
-Here is the whole thing, for a backend that runs every other element on a second task:
+Here is the whole thing, for a backend that divides the elements between two tasks:
 
 ```@example interface
 using MoreMaps
@@ -52,9 +52,9 @@ function MoreMaps._map(f, C::HalvesChart, itrs...)
         go(range) = for i in range
             @inbounds ys[i][] = g(i, map(Base.Fix2(getindex, i), xs)...)
         end
-        t = Threads.@spawn go(1:2:length(idxs))
-        go(2:2:length(idxs))
-        wait(t)
+        @sync for start in 1:2
+            Threads.@spawn go(start:2:length(idxs))
+        end
     end
 end
 
@@ -77,7 +77,7 @@ A progress logger is a subtype of `MoreMaps.Progress`. To add a new logger `MyLo
 
    ```julia
    MoreMaps.init_log!(P::MyLogger, total::Int)  # called once before mapping
-   MoreMaps.log_log!(P::MyLogger, i::Int)       # called per element
+   MoreMaps.log_log!(P::MyLogger, i::Int)       # called per element, possibly from several threads at once
    MoreMaps.close_log!(P::MyLogger)             # called once after mapping (in a finally block)
    ```
 
@@ -91,19 +91,21 @@ A progress logger is a subtype of `MoreMaps.Progress`. To add a new logger `MyLo
 A minimal logger that counts how many elements were mapped:
 
 ```@example interface
-mutable struct Counter <: MoreMaps.Progress
-    n::Int
+struct Counter <: MoreMaps.Progress
+    n::Threads.Atomic{Int}
 end
-Counter() = Counter(0)
+Counter() = Counter(Threads.Atomic{Int}(0))
 
-MoreMaps.init_log!(P::Counter, total::Int) = (P.n = 0)
-MoreMaps.log_log!(P::Counter, i::Int) = (P.n += 1)
+MoreMaps.init_log!(P::Counter, total::Int) = (P.n[] = 0)
+MoreMaps.log_log!(P::Counter, i::Int) = Threads.atomic_add!(P.n, 1)
 MoreMaps.close_log!(P::Counter) = nothing
 
 P = Counter()
-map(sqrt, Chart(P), 1:25);
-P.n
+map(sqrt, Chart(Threaded(), P), 1:25);
+P.n[]
 ```
+
+The counter is atomic because threaded backends call `log_log!` from several threads at once.
 
 For a sink that receives each result as it completes, `CallbackLogger` already does this and
 is safe under distributed backends; write a logger of your own when you need to control the

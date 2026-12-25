@@ -6,8 +6,7 @@ CurrentModule = TimeseriesBase
 
 Time lookups can be `Date`/`DateTime` values (instants) or `Period`s (durations) rather than
 numbers, in which case the series is a [`DateTimeseries`](@ref). A lookup built from a
-`Dates` range is regular, so the series is also a [`RegularTimeseries`](@ref) and every
-regular-series function applies.
+`Dates` range is regular, so the series is also a [`RegularTimeseries`](@ref).
 
 ```@example dates
 using TimeseriesTools, Dates, Statistics
@@ -29,14 +28,17 @@ samplingperiod(y), Day(duration(y)), samplingrate(y)
 
 ## Windowing and grid repair
 
-[`buffer`](@ref), [`window`](@ref), [`delayembed`](@ref) and [`coarsegrain`](@ref) work on a
-`Dates` lookup; each window is labelled with the mean of its own time values, computed on
-integer offsets since instants do not add.
+[`buffer`](@ref), [`window`](@ref), and [`coarsegrain`](@ref) label each window with the mean of
+its own time values, rounded to a whole day on an axis of `Date`s. [`delayembed`](@ref) labels each row with the time of its last sample.
 
 ```@example dates
 daily = buffer(y, 4)      # 4 samples of 6 h: one buffer per day
 times(daily)[1:3]
 ```
+
+On an axis of `Date`s or `DateTime`s, these functions need a step of fixed length, and `buffer`,
+`window`, and `delayembed` throw a `MethodError` on monthly, quarterly, or yearly data. Group such a
+series by calendar period instead: `mean.(groupby(y, 𝑡 => year))` gives the yearly means.
 
 [`regularize`](@ref) repairs a nominally regular lookup that has drifted. On a `Dates`
 lookup the fit runs on exact integer offsets, `atol` may be given as a `Period`, and the
@@ -55,7 +57,18 @@ r isa RegularTimeseries, times(r)[1:2]
 ```
 
 The grid is fitted by least squares over all the stamps, so it need not pass through the
-first one; here it starts a few milliseconds before midnight.
+first one: here it can start a few milliseconds before or after midnight.
+
+## Spectra and interpolation
+
+Spectra, wavelet transforms, and interpolation throw a `MethodError` on an axis of dates. Replace the
+dates by the time since the first sample, here in days:
+
+```@example dates
+h = relabel(y, 𝑡 => range(0; step = samplingperiod(y) / Day(1), length = length(y)))
+S = powerspectrum(h, 1 / 28)      # averaged over 28-day windows
+freqs(S)[argmax(S)]               # one cycle per day
+```
 
 ## Calendar operations
 
@@ -67,15 +80,15 @@ monthly = mean.(groupby(y, 𝑡 => month))
 ```
 
 [`stitch`](@ref) preserves an instant axis, continuing the calendar from the first series'
-own start; a numeric or `Period` index restarts from the origin instead.
+own start; a numeric or `Period` index restarts one step from the origin instead.
 `regularize(...; zero = true)` deliberately returns a `Period` axis, since elapsed time is a
 duration rather than an instant.
 
 Saving to `.tsv` writes instants as ISO 8601 and periods as bare counts, recording the type in
 the header so that [`loadtimeseries`](@ref) restores it; see [IO](io.md).
 
-`Dates.Time` (a time of day) and lookups mixing several `Period` types are rejected with an
-error rather than failing deep in the arithmetic.
+`Dates.Time` (a time of day) and lookups mixing several `Period` types are not supported. A series can
+be built from either, but [`regularize`](@ref) and saving to `.tsv` throw an `ArgumentError`.
 
 ## Reference
 

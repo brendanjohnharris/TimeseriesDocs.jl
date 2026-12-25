@@ -5,8 +5,9 @@ CurrentModule = TimeseriesBase
 # Operators
 
 Lag (`ℬ`), lead (`ℒ`), and shift-time (`𝒯`) operators in the time-series tradition. The
-shape characters are exported; `ℬ!`/`ℒ!` are in-place forms, so they need an array that can
-be written to (a `collect`ed vector rather than a range).
+shape characters are exported; to type them, enter `\scrB`, `\scrL`, or `\scrT` and press Tab.
+`ℬ!` and `ℒ!` are the in-place forms. All four lag and lead operators need data that can be written
+to (a `collect`ed vector rather than a range).
 
 ```@example ops
 using TimeseriesTools

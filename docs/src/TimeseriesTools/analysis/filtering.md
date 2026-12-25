@@ -23,8 +23,14 @@ xb = bandpass(x, [8, 12])                         # 8–12 Hz
 
 The band can be a two-element vector, a tuple, or an interval (`8 .. 12`); for a plain
 array, pass the sampling rate as the second argument. Without `DSP` loaded these functions
-have no methods, except that the one-argument form `bandpass(x)` returns `x` unchanged so a
-pipeline with an optional filtering step stays valid.
+have no methods, except the one-argument forms, such as `bandpass(x)`, which return `x` unchanged so
+that a pipeline with an optional filtering step stays valid.
+
+If the time axis has units, give the band in the inverse of that unit: `bandpass(x, [8u"Hz", 12u"Hz"])`
+for a series in seconds. The numbers are used as they are, so `0.008u"kHz"` is read as 0.008 Hz.
+
+To change the filter, give the band as a vector and pass `designmethod`:
+`bandpass(x, [8, 12]; designmethod = DSP.Butterworth(2))`.
 
 ## Analytic signal
 
@@ -52,16 +58,19 @@ linkxaxes!(ax1, ax2)
 fig
 ```
 
-[`isoamplitude`](@ref) keeps only the phase of a signal, returning `sin` of the analytic
-phase so the result oscillates between `-1` and `1` with the original timing.
+[`isoamplitude`](@ref) keeps only the phase of a signal. It returns the sine of the analytic phase, which
+oscillates between `-1` and `1` a quarter of a cycle behind the input. For the original timing, take the
+cosine instead: `cos.(analyticphase(xb))`.
 
 ## Stitching segments
 
 [`phasestitch`](@ref) concatenates several time series at phase-matched points, so that an
-oscillation continues smoothly across each join rather than jumping. It trims a fraction of
-each segment at the interfaces (`trim`) to suppress Hilbert edge effects, and matches phases
-to within `tol`. Given a passband, the phases are computed on a filtered copy while the raw
-segments are what gets stitched.
+oscillation continues smoothly across each join rather than jumping. Given a vector of segments, it drops
+a fraction `trim` (0.1 by default) from both ends of each, where the Hilbert phase is unreliable, and
+matches phases to within `tol`. A segment whose phase never matches is left out, with a warning. Check
+the join after such a gap, since the next segment is matched to the one left out. The phases are computed
+on a filtered copy if you give a passband (a vector or a tuple, not an interval), and the raw segments are
+stitched.
 
 ```@example filt
 a = x[𝑡 = 0 .. 1.3]

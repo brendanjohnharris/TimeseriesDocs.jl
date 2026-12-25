@@ -8,7 +8,9 @@ CurrentModule = TimeseriesTools
 time series via Welch's method: the series is cut into overlapping Hann-windowed segments,
 each is Fourier transformed, and the segment spectra are averaged. The result is an
 [`AbstractSpectrum`](@ref) whose lookup is frequency. Units carry through: a `V`-valued
-series sampled in `s` returns `V^2/Hz` for the power spectrum.
+series sampled in `s` returns `V^2/Hz` for the power spectrum. The values are not doubled to
+account for the negative frequencies: for a series with zero mean, the integral of the power spectrum
+is half the mean square, and above zero frequency each value is half of what `DSP.welch_pgram` returns.
 
 ```@example spec
 using TimeseriesTools, Random, Statistics
@@ -19,16 +21,23 @@ S = powerspectrum(x, 0.1)
 ```
 
 The second argument is the lowest frequency to resolve: it sets the segment length to
-`samplingrate / f_min` samples, so a lower `f_min` means longer segments, finer frequency
-spacing, and fewer segments to average over. The default resolves down to
+`samplingrate / f_min` samples, rounded up to an even number, so a lower `f_min` means longer
+segments, finer frequency spacing, and fewer segments to average over. The default resolves down to
 `samplingrate(x) / min(length(x) ÷ 4, 1000)`.
 
 ```@example spec
 freqs(S)[2] - freqs(S)[1]      # the frequency spacing equals f_min
 ```
 
-The power spectrum is the energy spectrum divided by the duration of each segment, so it
-measures power per unit frequency rather than the total energy. `spectrum` is an alias for
+`f_min = 0` uses the whole series as one segment. A positive `f_min` below one over the duration throws a
+`DomainError`.
+
+For a series with units, give `f_min` a unit as well: `0.1u"Hz"` suits times in seconds and in milliseconds.
+A plain number is read in the inverse of the time unit, so `0.1` means 0.1 per millisecond for times in
+milliseconds.
+
+The power spectrum is the energy spectrum divided by the duration of the series, so it
+measures power per unit frequency rather than energy. `spectrum` is an alias for
 `powerspectrum`.
 
 ## Multivariate series
@@ -80,6 +89,13 @@ L = logsample(P[𝑓 = 1 .. 500])
 length(P), length(L)
 ```
 
+`logsample` and `logbin` take one spectrum at a time, without units. Remove the units first, and map
+over the variables of a multivariate spectrum:
+
+```@example spec
+stack(map(logsample, eachslice(ustripall(Sm)[𝑓 = 5 .. 400]; dims = Var))) |> dims
+```
+
 ```@example spec
 fig = Figure()
 ax = Axis(fig[1, 1]; xscale = log10, yscale = log10, xlabel = "Frequency (Hz)", ylabel = "Power")
@@ -96,17 +112,25 @@ This is the recommended preprocessing before fitting a [`MAPPLE`](@ref) model; s
 
 [`waveletspectrogram`](@ref) (enabled by `using ContinuousWavelets`) computes a continuous
 wavelet transform and returns a spectrogram with both time and frequency dimensions. The
-coefficients are complex; take `abs` for the amplitude envelope at each frequency. A
-`MultivariateTimeseries` is transformed in one batch, giving a time × frequency × variable
-array, and data held on a GPU (as a `CuArray`) stays there.
+coefficients are complex; take `abs` for the magnitude at each time and frequency. The magnitude is
+proportional to the amplitude of the signal, but its scale depends on the length of the series and on
+`Q`, so compare values within one transform only.
+
+A `MultivariateTimeseries` is transformed in one batch, giving a time × frequency × variable
+array, and data held on a GPU (as a `CuArray`) stays there, but does not accept `pass`. The transform
+needs plain numbers, so pass `ustripall(x)` for a series with units.
 
 ```@example wavelet
 using TimeseriesTools, ContinuousWavelets, CairoMakie
 t = 0:0.002:4
 x = Timeseries(sin.(2π * 5 .* t) .+ (t .> 2) .* sin.(2π * 20 .* t), t)   # 20 Hz joins at 2 s
-W = waveletspectrogram(x; pass = 40)   # keep frequencies up to 40 Hz
+W = waveletspectrogram(x; pass = 40)[𝑓 = 1 .. 40]   # up to 40 Hz
 dims(W)
 ```
+
+`pass = 40` leaves out the frequencies above 40 Hz. The first frequency of the full result, labeled
+0 Hz, is not a wavelet: it averages everything slower than the lowest wavelet (3.1 Hz for this 4 s
+series), including the mean. Selecting from 1 Hz leaves out that average.
 
 ```@example wavelet
 fig = Figure()

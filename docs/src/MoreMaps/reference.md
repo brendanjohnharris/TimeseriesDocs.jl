@@ -4,6 +4,8 @@ CurrentModule = MoreMaps
 
 # Reference
 
+`Chart(; backend, progress, leaf, expansion)` holds the settings of a map. The same four can be given as positional arguments in any order. [Basics](index.md#Basics) explains each one. The default expansion, `NoExpansion()`, pairs the inputs element by element.
+
 ```@autodocs
 Modules=[MoreMaps,
     Base.get_extension(MoreMaps, :DaggerExt),

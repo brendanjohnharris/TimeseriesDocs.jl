@@ -7,7 +7,13 @@ CurrentModule = TimeseriesTools
 A walkthrough covering the most common operations: construct a series, compute a
 spectrum, resample, filter, plot. Most steps need only `TimeseriesTools`; the spectrum
 plot uses [`TimeseriesMakie`](../TimeseriesMakie/index.md) and a Makie backend, and
-filtering/resampling load their respective extensions on demand.
+filtering/resampling load their respective extensions on demand. Install all of them with:
+
+```julia
+using Pkg
+Pkg.add(["TimeseriesTools", "TimeseriesMakie", "CairoMakie", "Unitful",
+         "DataInterpolations", "DSP"])
+```
 
 ## Construct a time series
 
@@ -25,8 +31,9 @@ flow through naturally: `unit(eltype(x))` is `V`, `unit(eltype(lookup(x, 𝑡)))
 samplingrate(x), duration(x)
 ```
 
-Any Makie function accepts the series directly, and `plot` chooses `lines` for a
-one-dimensional series:
+The line and point plots of Makie (`lines`, `scatter`, `stairs`, `stem`, `barplot`) accept the series
+directly, and `plot` chooses `lines` for a one-dimensional series. For a plot of the distribution, such
+as `hist`, remove the units first with `ustripall(x)`.
 
 ```@example tutorial
 using CairoMakie, TimeseriesMakie
@@ -48,14 +55,15 @@ options and the wavelet path.
 
 ## Resample, upsample, downsample
 
-`resample` evaluates an interpolant onto any target grid. `upsample` is the dense-target
-sugar; `downsample` (filter-then-decimate) is the *only* safe way to reduce a sampling rate.
+`resample` evaluates an interpolant onto any target grid, and `upsample` multiplies the sampling rate by
+a factor. `downsample` divides the sampling rate, and filters first, so that fast components do not
+reappear as slow ones.
 
 ```@example tutorial
 using DataInterpolations    # enables interpolation/resampling
 
 y_dense = upsample(x, 4)            # 4× the sampling density
-y_grid  = resample(x, 0.05u"s")     # explicit period
+y_grid  = resample(x, 0.004u"s")    # an explicit, finer period
 ```
 
 ```@example tutorial
@@ -63,6 +71,9 @@ using DSP                           # enables downsample
 y_slow  = downsample(x, 5)          # anti-alias filter, then decimate by 5
 samplingrate(y_slow)
 ```
+
+`DSP` exports another `resample`. Once it is loaded, write `TimeseriesTools.resample` (see
+[Names exported twice](extensions.md#Names-exported-twice)).
 
 See [Data wrangling: imputation, interpolation, and resampling](analysis/interpolation.md) for the full table,
 including `impute` (NaN/missing fill) and N-dimensional joint fits.

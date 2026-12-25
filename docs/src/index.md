@@ -56,9 +56,9 @@ One figure from each part of the family, drawn at build time by the current pack
 caption links to the page that explains it.
 
 ```@setup gallery
-using TimeseriesTools, TimeseriesMakie, TimeseriesToolsSurrogates, Normalization
+using TimeseriesTools, TimeseriesMakie, TimeseriesToolsSurrogates, Normalization, Catch22
 using CairoMakie, Foresight, Unitful, Random, Statistics
-using DSP, DataInterpolations, Distributions, ContinuousWavelets, Optim
+using DSP, DataInterpolations, Distributions, ContinuousWavelets, Optim, Autocorrelations
 import TimeseriesMakie: kinetic, kinetic!, trajectory, trajectory!
 Makie.set_theme!(Foresight.foresight())
 Random.seed!(1)
@@ -81,7 +81,7 @@ plot!(ax, x) # hide
 fig # hide
 ```
 
-**[A labelled series](TimeseriesTools/base/timeseries.md)**. Brown noise with a time axis in seconds and values in volts; `plot` reads both from the array.
+**[A labeled series](TimeseriesTools/base/timeseries.md)**. Brown noise with a time axis in seconds and values in volts; `plot` reads both from the array.
 
 ```@raw html
 </figure>
@@ -99,7 +99,7 @@ plotspectrum!(ax, powerspectrum(pink, 0.1)) # hide
 fig # hide
 ```
 
-**[Power spectrum](TimeseriesTools/analysis/spectra.md)**. `plotspectrum` of pink noise: log axes, labels and units come from the data.
+**[Power spectrum](TimeseriesTools/analysis/spectra.md)**. `plotspectrum` of pink noise, which sets the log axes, the limits, and the labels.
 
 ```@raw html
 </figure>
@@ -377,7 +377,50 @@ axislegend(ax) # hide
 fig # hide
 ```
 
-**[Surrogate data](TimeseriesTools/analysis/surrogates.md)**. An NDAAFT surrogate keeps the power spectrum of the original, 8 Hz peak included.
+**[Surrogate data](TimeseriesTools/analysis/surrogates.md)**. An NDAAFT surrogate follows the power spectrum of the original, 8 Hz peak included.
+
+```@raw html
+</figure>
+```
+
+```@raw html
+<figure>
+```
+
+```@example gallery
+tf = 0:0.01:10 # hide
+rhythm() = 0.4 .* sin.(2π .* (2 .* tf .+ rand())) # hide
+fig = Figure(size = (520, 340)) # hide
+ax = Axis(fig[1, 1]; xlabel = "low_freq_power", ylabel = "forecast_error") # hide
+for (label, signal) in ("noise" => () -> 0, "weak rhythm in noise" => rhythm) # hide
+    X = Timeseries(stack(randn(length(tf)) .+ signal() for _ in 1:50), tf, Obs(1:50)) # hide
+    scatter!(ax, parent(c22[[:low_freq_power, :forecast_error]](X)); label) # hide
+end # hide
+axislegend(ax) # hide
+fig # hide
+```
+
+**[Feature extraction](TimeseriesTools/analysis/features.md)**. Two of the 22 features of `Catch22.jl` separate a weak rhythm in noise from noise alone. Each point is one time series.
+
+```@raw html
+</figure>
+```
+
+```@raw html
+<figure>
+```
+
+```@example gallery
+ta = 0:0.01:60 # hide
+xa = Timeseries(sin.(2π .* ta) .+ randn(length(ta)), ta) # hide
+r = fftacf(xa, 0:300; demean = true, normalize = true) # hide
+fig = Figure(size = (520, 340)) # hide
+ax = Axis(fig[1, 1]; xlabel = "Lag (s)", ylabel = "Autocorrelation") # hide
+lines!(ax, times(r), collect(r)) # hide
+fig # hide
+```
+
+**[Autocorrelation](TimeseriesTools/analysis/stats.md)**. A 1 Hz rhythm in strong noise. The noise adds little beyond lag zero, while the rhythm returns with every period.
 
 ```@raw html
 </figure>
@@ -417,19 +460,19 @@ nothing # hide
 - **Leverage dispatch**: distinct types for e.g. regular, irregular, and multivariate series, facilitating generic methods.
 - **Unitful**: `Unitful.jl` integration keeps frequency, power, and amplitude dimensionally consistent.
 - **Calendar-aware**: `Dates` time axes work across windowing, grid repair, and IO.
-- **Analysis**: spectra and spectrograms, filtering and analytic signals, interpolation/resampling/imputation, spike trains, parametric spectral fits, and (in a companion package) surrogate data.
+- **Analysis**: spectra and spectrograms, filtering and analytic signals, interpolation/resampling/imputation, spike trains, parametric spectral fits, and (in companion packages) surrogate data and feature extraction.
 - **Plotting**: `Makie.jl` recipes for series, spectra, spike rasters, and trajectories.
-- **Light by default**: extensions implement heavy analysis, and a hint names the package to load when a method is missing.
+- **Light by default**: extensions implement heavy analysis, and for most functions a hint names the package to load when a method is missing.
 
 ## Versions described by this build
 
-The pages are built from the packages' `main` branches, and every example is executed at build
-time against these versions:
+The pages are built from the packages' `main` branches, and every example that shows a result is run at
+build time against these versions:
 
 ```@example versions
-using TimeseriesTools, TimeseriesMakie, Normalization, MoreMaps, TimeseriesToolsSurrogates, Markdown # hide
+using TimeseriesTools, TimeseriesMakie, Normalization, MoreMaps, TimeseriesToolsSurrogates, Catch22, TimeseriesFeatures, Markdown # hide
 rows = ["| Package | Version |", "|---|---|"] # hide
-for m in (TimeseriesTools, TimeseriesTools.TimeseriesBase, TimeseriesMakie, Normalization, MoreMaps, TimeseriesToolsSurrogates) # hide
+for m in (TimeseriesTools, TimeseriesTools.TimeseriesBase, TimeseriesMakie, Normalization, MoreMaps, TimeseriesToolsSurrogates, Catch22, TimeseriesFeatures) # hide
     push!(rows, "| [`$(nameof(m))`](https://github.com/brendanjohnharris/$(nameof(m)).jl) | $(pkgversion(m)) |") # hide
 end # hide
 Markdown.parse(join(rows, "\n")) # hide

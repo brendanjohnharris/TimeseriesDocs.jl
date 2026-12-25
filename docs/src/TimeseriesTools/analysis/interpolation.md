@@ -12,7 +12,7 @@ core; the implementations live in extensions, so `using` the right backend is ma
 | [`interpolate`](@ref) | Fit an interpolant to a series | `DataInterpolations`; or `DataInterpolationsND` for joint multi-axis | n/a |
 | [`upsample`](@ref) | Increase sampling density (`factor`) | `DataInterpolations` (thin `resample` wrapper) | never |
 | [`resample`](@ref) | Evaluate an interpolant on an arbitrary new grid | `DataInterpolations`; ND variant via `DataInterpolationsND` | only if target is coarser than source |
-| [`downsample`](@ref) | Reduce the sampling rate by an integer factor | `DSP` | no, when `antialias = true` (default); yes, when `false` |
+| [`downsample`](@ref) | Reduce the sampling rate by an integer factor | `DSP` | suppressed, unless `antialias = false` |
 | [`impute`](@ref) | Fill NaN/`missing`/flagged entries by interpolation | `DataInterpolations` | n/a |
 
 ## 1-D `interpolate`/`upsample`/`resample`
@@ -21,7 +21,7 @@ core; the implementations live in extensions, so `using` the right backend is ma
 using TimeseriesTools, DataInterpolations
 t = 0:0.25:10
 x = Timeseries(sinc.(t .- 5), t)
-itp = interpolate(x, AkimaInterpolation)    # any DataInterpolations type works
+itp = interpolate(x, AkimaInterpolation)    # or LinearInterpolation, CubicSpline, ...
 itp(5.1)
 ```
 
@@ -33,8 +33,21 @@ samplingperiod(y1), samplingperiod(y2), times(y3)
 ```
 
 `resample` accepts an `AbstractVector`, a `Dimension`, or a `Number` (interpreted as a
-sampling period). Multivariate input is handled per-slice along `dims = 1` (the time
-axis); units flow through both the values and the time lookup.
+sampling period). Multivariate input is handled per-slice along `dims = 1` (the time axis).
+
+The units of the values are kept. Give new time points and sampling periods in the unit of the time axis,
+since another unit can give wrong values without an error: for a series in seconds, `[5100.0]u"ms"` is
+read as 5100 s.
+
+The input may be irregularly sampled, so `resample(x, 0.1)` also puts an irregular series on a
+regular grid. Target points outside the series are extrapolated, which is rarely accurate.
+
+The curve can be a `ConstantInterpolation`, `LinearInterpolation`, `QuadraticSpline`, `CubicSpline`, or
+`AkimaInterpolation` (the default). The B-spline and Hermite types of `DataInterpolations` are not
+supported.
+
+`DSP` exports another `resample`. With both packages loaded, write `TimeseriesTools.resample` (see
+[Names exported twice](../extensions.md#Names-exported-twice)).
 
 ```@example interp
 using CairoMakie, TimeseriesMakie
@@ -49,9 +62,9 @@ fig
 
 ## `downsample`
 
-`downsample` is in [`DSPExt`](../extensions.md) and is the **only spectrally-correct way
-to reduce a sampling rate**. It applies a polyphase anti-aliasing FIR filter, then
-decimates by an integer factor.
+`downsample` is in [`DSPExt`](../extensions.md). It applies a polyphase anti-aliasing FIR filter, then
+decimates by an integer factor. Components just above the new Nyquist frequency are weakened rather than
+removed.
 
 ```@example down
 using TimeseriesTools, DSP
@@ -108,16 +121,25 @@ and types (matched by `isa`). The mechanism is mask → `missing` →
 evaluated at every original time point. For arrays of more than one dimension, each
 slice along `dims = 1` is imputed independently.
 
+Gaps at the start or end of a series are extrapolated, which is rarely accurate. To hold the nearest
+value instead, pass `extrapolation = DataInterpolations.ExtrapolationType.Constant`.
+
 ## Joint N-dimensional interpolation
 
 For *grid* data where you want a single interpolant over multiple axes (rather than
 per-axis), load `DataInterpolationsND`:
 
-```julia
+```@example interp
 using DataInterpolationsND
-X   = Timeseries(rand(11, 9), 𝑡(0:0.5:5.0), Var(0:0.5:4.0))
-itp = interpolate(X, LinearInterpolationDimension)   # joint over both axes
-Y   = upsample(X, 2, LinearInterpolationDimension)   # joint, not separable
+X = Timeseries(rand(11, 9), 𝑡(0:0.5:5.0), Var(0:0.5:4.0))
+Y = upsample(X, 2, LinearInterpolationDimension)     # both axes at once
+size(X), size(Y)
+```
+
+[`resample`](@ref) takes one set of target points per axis, or a single step for all of them:
+
+```@example interp
+size(resample(X, (0:0.1:5, 0:1.0:4), LinearInterpolationDimension))
 ```
 
 A tuple supplies one interpolation dimension per axis, but every axis must use the *same*
@@ -130,8 +152,16 @@ samples) and so smooths rather than interpolates for `degree > 1`; see the docst
 The ND path requires a **complete (gap-free) grid**: use `impute` first if needed, then
 ND-regrid.
 
-For scattered two-dimensional data, `using NaturalNeighbours` gives `interpolate` a method
-for a matrix that fits a natural-neighbour (Sibson) interpolant over both axes.
+With `NaturalNeighbours` loaded, `interpolate` also accepts a matrix, and fits a natural-neighbor
+(Sibson) interpolant to both axes together. It returns the interpolant and the scaling of each
+axis, and evaluation needs both. `NaturalNeighbours` exports another `interpolate`, so write the
+package name:
+
+```julia
+using NaturalNeighbours
+itp, N = TimeseriesTools.interpolate(X)
+itp(𝑡(0:0.1:5), Var(0:0.25:4), N)      # a new, finer grid
+```
 
 ## Reference
 

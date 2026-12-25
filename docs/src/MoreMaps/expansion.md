@@ -24,6 +24,9 @@ C = Chart(expansion = Iterators.product)
 z = map(tuple, C, x, y)
 ```
 
+!!! warning "Expand arrays, not tuples"
+    With tuples or named tuples, the result is cut to the length of the first input: `map(+, Chart(Iterators.product), (1, 2), (3, 4))` returns `(4, 5)`, two of the four sums. Write the inputs as arrays, or `collect` them first.
+
 ## Multi-dimensional Expansions
 
 Works with any number of iterators:
@@ -40,7 +43,7 @@ result = map((a, b, c) -> a + b + c, C, x, y, z)
 
 ## Custom Expansion Functions
 
-You can provide any custom expansion functions `f(iters...)` that return an iterator of tuples:
+You can provide a function `f(iters...)` that returns an iterator of tuples, with one element for each input. The iterator is traversed once per input, so `collect` an iterator that can be used only once.
 
 ```@example MoreMaps
 # Custom expansion that zips instead of products
@@ -113,3 +116,5 @@ y = Y(4:6)
 C = Chart(Iterators.product)
 z = map(+, C, x, y)
 ```
+
+Every input must be a dimension: if one is a plain vector, the result is a plain, unlabeled matrix. Wrap the vector in a dimension, as in `Y([4, 5, 6])`.

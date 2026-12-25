@@ -4,14 +4,17 @@ CurrentModule = TimeseriesTools
 
 # Spike trains
 
-A [`SpikeTrain`](@ref) is a point-process series whose lookup is the vector of spike
-times and whose values are all `true`: the spike times carry all of the information, and
-[`spiketimes`](@ref) returns them. A `MultivariateSpikeTrain` is a `Bool` matrix over time
-and neuron.
+A [`SpikeTrain`](@ref) is a series of `Bool` values, where `true` marks a spike, and
+[`spiketimes`](@ref) returns the times of the spikes. A `MultivariateSpikeTrain` is a `Bool` matrix
+over time and neuron.
 
-[`spiketrain`](@ref) builds one from a vector of times. With `Distributions` loaded,
-[`gammarenewal`](@ref) simulates a renewal process whose inter-spike intervals are gamma
-distributed, and [`pointprocess!`](@ref) does the same for any distribution of intervals.
+[`spiketrain`](@ref) builds a train from a vector of times: the lookup holds the spike times, and every
+value is `true`. A binned train, or a column of a `MultivariateSpikeTrain`, has a `Bool` for every time
+step instead. The functions below accept both forms, except `TimeseriesTools.convolve`, which needs the
+first. `spiketrain(spiketimes(x))` converts a binned train.
+
+With `Distributions` loaded, [`gammarenewal`](@ref) simulates a renewal process whose inter-spike
+intervals are gamma distributed:
 
 ```@example spike
 using TimeseriesTools, Distributions, Random, Statistics
@@ -20,17 +23,35 @@ st = gammarenewal(400, 2.0, 0.025)   # 400 spikes; shape 2, scale 25 ms, so a me
 ```
 
 ```@example spike
-spiketimes(st)[1:5], length(st) / duration(st)   # the first spike times, and the mean rate
+spiketimes(st)[1:5], count(st) / duration(st)   # the first spike times, and the mean rate
+```
+
+[`pointprocess!`](@ref) fills a vector with the spike times of a renewal process, for any distribution
+of intervals:
+
+```@example spike
+ts = zeros(400)
+pointprocess!(ts, LogNormal(-3, 0.5))
+spiketrain(ts)
 ```
 
 ## Spike spectra
 
-[`powerspectrum`](@ref) and [`energyspectrum`](@ref) accept a spike train, given the
-frequency range to evaluate. By default the spectrum is the Fourier transform of the spike
-train's autocovariance, estimated with the [`stoic`](@ref) kernel; `method = :schild` instead
-evaluates the Fourier transform of the point process directly (Schild, 1982). Start the range
-above zero: the zero-frequency bin holds the mean rate and dwarfs everything else. One train
-gives a noisy estimate:
+[`powerspectrum`](@ref) and [`energyspectrum`](@ref) accept a spike train, given a range of
+frequencies. If the number of frequencies is odd, the last one is dropped. There are two methods:
+
+- `method = :schild` evaluates the Fourier transform of the spike times directly, at the frequencies
+  you give (Schild, 1982). Start the range above zero, since the value at zero only reflects the number
+  of spikes.
+- The default takes the Fourier transform of the autocorrelation of the train, estimated with the
+  [`stoic`](@ref) kernel. Start the range at zero, because only its step and length are used, and drop
+  the first value afterwards: `powerspectrum(st, 0:0.5:60)[2:end]`. The kernel is a Gaussian of width
+  `σ = 0.005` (5 ms), which halves the power near 26 Hz and leaves less than a tenth of it at 60 Hz.
+
+Both rescale the result, so that its integral over the given range, counting negative frequencies too, is
+the mean rate. Compare levels only between spectra over the same range.
+
+One train gives a noisy estimate:
 
 ```@example spike
 using CairoMakie, TimeseriesMakie
@@ -43,11 +64,12 @@ fig
 ```
 
 Averaging over independent trains shows the shape. A gamma renewal process with shape 2 is
-more regular than a Poisson process (shape 1) with the same mean interval, which shows as a
-dip in power at low frequency:
+more regular than a Poisson process (shape 1) with the same mean interval, so its power at low
+frequency is only half of its power at high frequency:
 
 ```@example spike
-average(shape, scale) = mean(powerspectrum(gammarenewal(4000, shape, scale), fs; method = :schild) for _ in 1:100)
+spec(st) = powerspectrum(st, fs; method = :schild)
+average(shape, scale) = mean(spec(gammarenewal(4000, shape, scale)) for _ in 1:100)
 fig = Figure()
 ax = Axis(fig[1, 1]; xlabel = "Frequency (Hz)", ylabel = "Power")
 lines!(ax, average(2.0, 0.025); label = "gamma, shape 2")
@@ -56,26 +78,29 @@ axislegend(ax; position = :rb)
 fig
 ```
 
+[`spikefft`](@ref)`(fs, st)` returns the complex Fourier transform of the spike times, for example for
+their phase.
+
 ## Variability
 
 [`fano_factor`](@ref) is the variance-to-mean ratio of the spike counts in bins of a given
 width; `1` is Poisson-like, and a renewal process with a regular interval falls below it.
-Given no bin widths it evaluates a hundred of them, logarithmically spaced, and returns a
-series indexed by bin width:
+Given no bin widths it evaluates a hundred of them, logarithmically spaced from the mean interval to a
+tenth of the recording, and returns a series indexed by bin width:
 
 ```@example spike
-F = fano_factor(st)
 fig = Figure()
 ax = Axis(fig[1, 1]; xscale = log10, xlabel = "Bin width (s)", ylabel = "Fano factor")
-lines!(ax, F; label = "gamma, shape 2")
-lines!(ax, fano_factor(gammarenewal(400, 1.0, 0.05)); label = "Poisson")
-axislegend(ax)
+lines!(ax, fano_factor(gammarenewal(4000, 2.0, 0.025)); label = "gamma, shape 2")
+lines!(ax, fano_factor(gammarenewal(4000, 1.0, 0.05)); label = "Poisson")
+axislegend(ax; position = :lt)
 fig
 ```
 
-[`convolve`](@ref) smooths a spike train with a kernel, returning a function of time that
-evaluates the resulting rate estimate. (`Distributions` also exports a `convolve`, so with
-both loaded write `TimeseriesTools.convolve`.)
+The widest bins leave only ten counts for the variance, so the right end of each curve is noisy.
+
+[`TimeseriesTools.convolve`](@ref) smooths a spike train with a kernel, returning a function of time that
+evaluates the resulting rate estimate. It is not exported, so write the package name.
 
 ## Pairwise similarity
 
@@ -99,8 +124,14 @@ product of smoothed, non-negative rates, so two independent trains at the same r
 well above zero; judge it against surrogates (see [Surrogates](surrogates.md)) rather than
 against zero.
 
-[`closeneighbours`](@ref) returns the spike-time distances that underlie these measures, as a
-sparse matrix with one entry for every pair of spikes within `Δt` of each other.
+[`closeneighbours`](@ref) takes the spike times of two trains (not the trains themselves) and returns
+the distances that underlie these measures, as a sparse matrix with one entry for every pair of spikes
+within `Δt` of each other:
+
+```@example spike
+D = closeneighbours(spiketimes(st), spiketimes(jittered); Δt = 0.01)
+size(D), count(!iszero, D)
+```
 
 ## Surrogates
 
@@ -119,7 +150,8 @@ pointprocess!
 sttc
 stoic
 closeneighbours
-convolve
+spikefft
+TimeseriesTools.convolve
 fano_factor
 ```
 

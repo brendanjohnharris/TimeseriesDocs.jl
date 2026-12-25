@@ -191,7 +191,7 @@
         "string.comment"
       ],
       "settings": {
-        "foreground": "var(--c-ianthina-base)"
+        "foreground": "var(--c-ianthina-darker)"
       }
     },
     {

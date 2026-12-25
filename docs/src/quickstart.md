@@ -4,39 +4,43 @@ CurrentModule = TimeseriesTools
 
 # Quick start
 
+On this page, you install the packages, plot a first time series, and compute a power spectrum.
+
 ## Installation
 
-`TimeseriesTools` holds the data model and the analysis routines. `TimeseriesMakie` adds the
-plotting recipes used below, and needs a Makie backend such as `CairoMakie`. `Unitful` supplies units:
+`TimeseriesTools` contains the data type and the analysis functions. `TimeseriesMakie` adds the plots. To
+draw them, you also need a Makie backend, such as `CairoMakie`. `Unitful` supplies the units.
 
 ```julia
 using Pkg
 Pkg.add(["TimeseriesTools", "TimeseriesMakie", "CairoMakie", "Unitful"])
 ```
 
-Both packages need Julia 1.11 or later. On Julia 1.10, `Pkg.add` installs an older `TimeseriesTools`
-(0.8), which has no `resample`, `impute`, or `downsample`.
+`TimeseriesTools` and `TimeseriesMakie` need Julia 1.11 or later. On Julia 1.10, `Pkg.add` installs
+`TimeseriesTools` 0.8, an older version without `resample`, `impute`, and `downsample`.
 
 ## A first time series
 
-The constructor is [`Timeseries`](@ref): the values come first, then the time points.
+Make a series with [`Timeseries`](@ref). The values come first, then the time points. A name is
+optional:
 
 ```@example quickstart
 using TimeseriesTools, TimeseriesMakie, CairoMakie
 
 t = 0:0.01:1
-x = Timeseries(sin.(2π .* t), t)
+x = Timeseries(sin.(2π .* t), t; name = "sine")
 ```
 
-The result is a labeled vector whose one dimension is time, [`𝑡`](@ref). Its time points
-come back with [`times`](@ref), and the sampling rate with [`samplingrate`](@ref):
+The result is a labeled vector, with a time point for each value. The one dimension of the vector is
+time, written [`𝑡`](@ref). [`times`](@ref) returns the time points, and [`samplingrate`](@ref) the number
+of samples per unit of time:
 
 ```@example quickstart
 times(x)[1:3], samplingrate(x)
 ```
 
-With `TimeseriesMakie` loaded, `plot` knows what to draw: `lines` for a series, `heatmap` for
-a matrix.
+With `TimeseriesMakie` loaded, `plot` chooses the type of plot: `lines` for a series, and `heatmap` for
+a matrix. The name of the series appears in the legend and on the axis:
 
 ```@example quickstart
 plot(x)
@@ -44,40 +48,52 @@ plot(x)
 
 ## A power spectrum
 
-Units are optional. Once attached, they carry through filtering, resampling, spectra, and line plots.
-Give frequencies, time points, and sampling periods in the units of the series, since not every function
-converts other units.
-Some functions need plain numbers, which `ustripall(x)` returns: for example [`logsample`](@ref), MAPPLE
-fits, wavelet spectrograms, and autocorrelations.
-
-Here `colorednoise` generates brown noise (power falling as ``1/f^2``) with a time axis in seconds and
-values in volts, and [`powerspectrum`](@ref) returns a spectrum in ``\mathrm{V^2/Hz}``:
+A power spectrum shows how much each frequency contributes to a series. The example series is brown
+noise, whose power falls as ``1/f^2``, with a time axis in seconds and values in volts:
 
 ```@example quickstart
 using Unitful
+using Random; Random.seed!(1) # hide
 
-t = range(0, 100; step = 0.005) * u"s"   # 100 s at 200 Hz
-x = colorednoise(t; α = 2.0) * u"V"
-plot(x[1:2000])
+t = range(0, 100; step = 0.005) * u"s"    # 100 s at 200 Hz
+x = colorednoise(t; α = 2.0) * u"V"       # α = 2: brown noise
+plot(x[1:2000]; label = "brown noise")    # the first 10 s
 ```
 
+[`powerspectrum`](@ref) computes the spectrum, here in ``\mathrm{V^2/Hz}``. The second argument is the
+lowest frequency to resolve, here 0.1 Hz. `plotspectrum`, from `TimeseriesMakie`, sets logarithmic axes
+and reads the labels from the units:
+
 ```@example quickstart
-S = powerspectrum(x, 0.1)   # second argument: the lowest frequency to resolve
+S = powerspectrum(x, 0.1)
 plotspectrum(S)
 ```
 
-`plotspectrum` is a `TimeseriesMakie` helper that sets log axes and reads the labels from the
-units. The spectrum itself is another labeled array, indexed by frequency:
+The spectrum is another labeled array, with a frequency for each value:
 
 ```@example quickstart
 freqs(S)[1:3], unit(eltype(S))      # s V² is the same unit as V²/Hz
 ```
 
-## Where next
+## Units
 
-- The [Tutorial](TimeseriesTools/tutorial.md) continues from here with resampling and filtering.
-- [Feature extraction](TimeseriesTools/analysis/features.md) turns a set of time series into a
-  table of features and classifies them.
-- [Time series](TimeseriesTools/base/timeseries.md) explains the type hierarchy that the
-  analysis functions dispatch on.
-- [Recipes](TimeseriesMakie/recipes.md) shows every `TimeseriesMakie` plot with an example.
+Units are optional. If your series has units:
+
+- The units carry over to filtered and resampled series, to spectra, and to line plots.
+- Give frequencies, time points, and sampling periods in the units of the series, since not every
+  function converts other units.
+- Some functions need plain numbers, which `ustripall(x)` returns. Examples are [`logsample`](@ref),
+  [MAPPLE fits](TimeseriesTools/analysis/peaks.md) of a spectrum,
+  [wavelet spectrograms](TimeseriesTools/analysis/spectra.md#Wavelet-spectrograms), and
+  [autocorrelations](TimeseriesTools/analysis/stats.md#Autocorrelation).
+
+## Next pages
+
+- [Tutorial](TimeseriesTools/tutorial.md): one longer example, with resampling and filtering.
+- [Files from other programs](TimeseriesTools/base/io.md#Files-from-other-programs): read your own
+  recordings from a `.csv` file.
+- [Feature extraction](TimeseriesTools/analysis/features.md): turn a set of time series into a table of
+  features, and classify the series.
+- [Time series](TimeseriesTools/base/timeseries.md): the types of time series, which decide how the
+  analysis functions treat a series.
+- [Recipes](TimeseriesMakie/recipes.md): every plot of `TimeseriesMakie`, with an example.

@@ -2,43 +2,68 @@
 CurrentModule = TimeseriesBase
 ```
 
-# Unitful integration
+# Units
 
-Time lookups and values can carry [`Unitful`](https://github.com/PainterQubits/Unitful.jl)
-units. Units propagate through most operations: for a series in volts with times in seconds, the
-sampling rate is in `s^-1`, the power spectrum in `V^2/Hz`, and a derivative in `V/s`. The functions
-below return or strip these units.
+The values and the times of a series can have units from
+[`Unitful`](https://github.com/PainterQubits/Unitful.jl), such as volts and seconds. Most operations carry
+the units along, and you can remove them for code that needs plain numbers.
+
+## A series with units
+
+Multiply the times and the values by their units, written as `u"s"` or `u"V"`:
 
 ```@example unit
 using TimeseriesTools, Unitful
 t = (0.0:0.01:1.0) * u"s"
-x = Timeseries(sin.(ustrip.(t)), t) * u"V"
+x = Timeseries(sin.(ustrip.(t)), t) * u"V"    # ustrip drops the unit
 timeunit(x), unit(x), dimunit(x, 𝑡), samplingrate(x)
 ```
 
-A series whose *time* lookup is unitful is a [`UnitfulTimeseries`](@ref); the values may or
-may not carry units of their own. [`unit`](@ref) returns the unit of the values (`NoUnits`
-when there is none), [`timeunit`](@ref) that of the time axis, and [`dimunit`](@ref) that of
-any dimension with numeric labels.
+- [`timeunit`](@ref) returns the unit of the time axis.
+- [`unit`](@ref) returns the unit of the values, or `NoUnits` if the values have none.
+- [`dimunit`](@ref) returns the unit of any dimension with numeric labels, here of `𝑡`.
+- Give units to both the times and the values. With units on the values only, the spectrum of a filtered series
+  throws a `DimensionError`.
 
-[`ustripall`](@ref) recursively strips units from values *and* lookups, returning a plain
-`ToolsArray`. Use it when handing data to code that does not accept units.
+Results have units too. For this series, in volts and seconds, the sampling rate is in `s^-1`, the power
+spectrum in `V^2/Hz`, and a derivative in `V/s`.
+
+## Selection by time
+
+When you select a part of the series, give the times with a unit. Any unit of time works, here on a time
+axis in seconds:
+
+```@example unit
+times(x[𝑡 = 250u"ms" .. 0.5u"s"])
+```
+
+Plain numbers throw a `DimensionError`.
+
+## Removing and restoring units
+
+[`ustripall`](@ref) removes the units from the values and from every axis. Use it before you pass a series
+to code that does not accept units:
 
 ```@example unit
 y = ustripall(x)
 timeunit(y) == unit(y) == NoUnits
 ```
 
-Multiplying by a unit restores the units of the values only. Give the time axis its unit back with
-[`relabel`](@ref):
+The result is an ordinary `ToolsArray`. The numbers stay the same, so a time of 250 ms becomes 250, not 0.25. In
+an array of arrays, the inner arrays lose their units too.
+
+Multiplying by a unit restores the units of the values only. To give the time axis its unit back, use
+[`relabel`](@ref) (new in version 0.3.1 of `TimeseriesBase`):
 
 ```@example unit
 z = relabel(y * u"V", 𝑡 => times(y) * u"s")
 z == x
 ```
 
-Selectors take quantities in any compatible unit, so `x[𝑡 = 250u"ms" .. 0.5u"s"]` works on a time
-axis in seconds. Plain numbers throw a `DimensionError`.
+## Type name
+
+To write a method for series with units, use [`UnitfulTimeseries`](@ref): any series whose *time axis* has
+units. The values can have units of their own or not.
 
 ## Reference
 

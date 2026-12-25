@@ -1,6 +1,12 @@
 # Reference
 
-The docstrings of the abstract types and the modifiers. The functions (`fit`, `normalize`, `denormalize`, and so on) and the methods (`ZScore`, `MinMax`, and so on) are described on the [introduction](index.md) page.
+This page has the docstrings of the abstract types and the modifiers. For the functions, such as `fit`,
+`normalize`, and `denormalize`, and for the methods, such as `ZScore` and `MinMax`, see the
+[introduction](index.md).
+
+```@index
+Pages = ["reference.md"]
+```
 
 ```@autodocs
 Modules = [Normalization]

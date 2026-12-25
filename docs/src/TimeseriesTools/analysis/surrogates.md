@@ -4,155 +4,194 @@ CurrentModule = TimeseriesToolsSurrogates
 
 # Surrogates
 
-!!! note "A separate package"
-    Surrogate-data methods are not part of `TimeseriesTools`. They live in
-    [TimeseriesToolsSurrogates.jl](https://github.com/brendanjohnharris/TimeseriesToolsSurrogates.jl),
-    which depends on the (relatively heavy) [TimeseriesSurrogates.jl](https://github.com/JuliaDynamics/TimeseriesSurrogates.jl).
-    Keeping it out of the core package means `using TimeseriesTools` stays lightweight.
+A *surrogate* is a randomized copy of your data that keeps some properties, such as the power spectrum or the
+distribution of values, and destroys others. Surrogates let you test whether the kept properties alone can
+explain a result: compute a statistic for the data and for many surrogates, and see whether the data stand out.
 
-    ```julia
-    using Pkg
-    Pkg.add(url = "https://github.com/brendanjohnharris/TimeseriesToolsSurrogates.jl")
-    ```
+The methods are in a separate package,
+[TimeseriesToolsSurrogates.jl](https://github.com/brendanjohnharris/TimeseriesToolsSurrogates.jl). Install the
+package by its address:
 
-A surrogate is a randomised copy of a data set that preserves some of its properties (its
-power spectrum, say, or its distribution of values) while destroying others. Comparing a
-statistic on the data with its distribution over surrogates tests whether the data has more
-structure than those preserved properties alone can explain.
+```julia
+using Pkg
+url = "https://github.com/brendanjohnharris/TimeseriesToolsSurrogates.jl"
+Pkg.add(url = url)
+```
 
-`TimeseriesToolsSurrogates` re-exports `TimeseriesSurrogates`, so a single import gives both
-the standard methods (`RandomShuffle`, `AAFT`, `IAAFT`, …) and the methods added here:
+`TimeseriesToolsSurrogates` depends on the relatively heavy
+[TimeseriesSurrogates.jl](https://github.com/JuliaDynamics/TimeseriesSurrogates.jl). As a separate package, it
+does not slow down `using TimeseriesTools`.
 
-| Method | Input | Preserves |
-|---|---|---|
-| [`RandomJitter`](@ref) | spike train | the approximate rate |
-| [`GammaRenewal`](@ref) | spike train | the mean and variance of the inter-spike intervals |
-| [`NDFT`](@ref) | N-dimensional array | the amplitude spectrum, exactly |
-| [`NDAAFT`](@ref) | N-dimensional array | the distribution of values, exactly, and the amplitude spectrum, approximately |
-| [`NDIAAFT`](@ref) | N-dimensional array | the same, with a closer spectrum found by iteration |
-| [`MVFT`](@ref) | matrix (columns are channels) | each column's spectrum and the cross-spectra between columns |
+Choose a method by the properties that the surrogates should keep:
 
-The spectrum of an `NDAAFT` surrogate is within a few percent of the original when the values are close
-to Gaussian, but can be 30 to 40% off when they are strongly skewed or heavy-tailed. Use `NDIAAFT` there.
+| Data | Kept properties | Method |
+|:---|:---|:---|
+| Series or N-dimensional array | Amplitude spectrum, exactly | [`NDFT`](@ref) |
+| Series or N-dimensional array | Distribution of values, exactly, and amplitude spectrum, approximately | [`NDAAFT`](@ref) |
+| Series or N-dimensional array | The same, with a closer spectrum found by iteration | [`NDIAAFT`](@ref) |
+| Matrix with one channel per column | Spectrum of each channel, and cross-spectra between channels | [`MVFT`](@ref) |
+| Spike train | Approximate rate | [`RandomJitter`](@ref) |
+| Spike train | Mean and variance of the intervals between spikes, on average | [`GammaRenewal`](@ref) |
 
-All use the standard interface: `surrogate(x, method)` returns one surrogate.
+The *amplitude spectrum* is the strength of each frequency in the data. The *cross-spectra* describe how two
+channels are related at each frequency.
+
+## One series
+
+`surrogate(x, method)` returns one surrogate, whatever the method. The example is an 8 Hz rhythm in noise:
 
 ```@example surr
 using TimeseriesTools, TimeseriesToolsSurrogates, Random, Statistics
 Random.seed!(0)
 t = 0:0.001:20
 x = colorednoise(t; α = 1.0) .+ sin.(2π * 8 .* t)
-s = surrogate(x, NDAAFT())     # a ToolsArray on the same time axis
+s = surrogate(x, NDAAFT())     # a series on the same time axis
 dims(s) == dims(x)
 ```
 
-The surrogate closely follows the power spectrum of the original, 8 Hz peak included, while
-its waveform is unrelated:
+The surrogate closely follows the power spectrum of the original, 8 Hz peak included, while its waveform is
+unrelated:
 
 ```@example surr
 using CairoMakie, TimeseriesMakie
 fig = Figure()
-ax = Axis(fig[1, 1]; xscale = log10, yscale = log10, xlabel = "Frequency (Hz)", ylabel = "Power")
+ax = Axis(fig[1, 1]; xscale = log10, yscale = log10,
+          xlabel = "Frequency (Hz)", ylabel = "Power")
 lines!(ax, powerspectrum(x, 0.1)[2:end]; label = "original")
-lines!(ax, powerspectrum(s, 0.1)[2:end]; label = "NDAAFT surrogate", linestyle = :dash)
+lines!(ax, powerspectrum(s, 0.1)[2:end]; label = "NDAAFT surrogate",
+       linestyle = :dash)
 axislegend(ax)
 fig
 ```
 
-For one long series, `AAFT` or `IAAFT` on `parent(x)` is faster. The N-dimensional methods take a time
-that grows with the square of the series length: about 0.2 s per surrogate for 20 000 samples, against
-a few milliseconds for `AAFT`.
+- With `TimeseriesTools` loaded, the methods in the table return the same type as their input (`ToolsArray` or
+  `SpikeTrain`), with the same metadata. The methods for arrays also keep the dimensions and units.
+- The spectrum of an `NDAAFT` surrogate is within a few percent of the original if the values are close to
+  Gaussian. If they are strongly skewed or *heavy-tailed*, with rare but extreme values, the spectrum can be
+  30 to 40% off. Use `NDIAAFT` in that case.
+- For one long series, `AAFT` or `IAAFT` is faster (see [Methods for plain vectors](#Methods-for-plain-vectors)).
+  The time of the N-dimensional methods grows with the square of the series length: about 0.2 s per surrogate
+  for 20 000 samples, against a few milliseconds for `AAFT`.
 
 ## Several channels
 
-For a recording with several channels, the N-dimensional methods treat the channels as a second
-coordinate, so a rhythm in one channel spreads to every channel. Use `MVFT` to keep the spectrum of each
-channel and the relations between channels. To break those relations, make a surrogate of each channel
-separately:
+For a recording with several channels, first decide whether the surrogates should keep the relations between
+the channels:
+
+- To keep the relations, use `MVFT`, which also keeps the spectrum of each channel.
+- To break the relations, make a surrogate of each channel separately.
+
+Do not use `NDFT`, `NDAAFT`, or `NDIAAFT` on the whole recording. These methods treat the channels as a second
+coordinate, so a rhythm in one channel spreads to every channel.
+
+The example has two related channels, and compares their correlation in the data and in both kinds of
+surrogates:
 
 ```@example surr
 a = Timeseries(randn(length(t)), t)
-X = cat(a, a .+ 0.5 .* randn(length(t)); dims = Var(1:2))    # two related channels
-Y = surrogate(X, MVFT())
+b = a .+ 0.5 .* randn(length(t))
+X = cat(a, b; dims = Var(1:2))      # two related channels
+Y = surrogate(X, MVFT())            # both channels together
 Z = stack(map(c -> surrogate(c, NDAAFT()), eachslice(X; dims = Var)))
 relation(X) = round(cor(X[Var = 1], X[Var = 2]); digits = 2)
 relation(X), relation(Y), relation(Z)
 ```
 
-## Labels and units
+The correlation is the same in the `MVFT` surrogate, and close to 0 in the separate surrogates.
 
-When `TimeseriesTools` is also loaded, the methods in the table accept a `SpikeTrain` (the first two) or
-a `ToolsArray` (the others), and return the same type with the same metadata. The array methods also
-keep the dimensions and units. The spike-train methods need spike times without units, so pass them
-`ustripall(st)`.
+## Testing a hypothesis
 
-The methods of `TimeseriesSurrogates` itself take a plain vector without units; `RandomShuffle` and
-`IAAFT`, for example, throw an error on a `ToolsArray`. Pass them the values without units, and put the
-result back on the time axis with `rebuild`:
+To test whether the data stand out, first choose a *statistic*: one number that measures the effect. Then choose
+a method whose surrogates represent the *null hypothesis*: the simpler explanation that you want to rule out.
+
+Here, the question is whether two neurons fire together. The first neuron has the spike train `st`. The second
+has the train `partner`, a copy of `st` with each spike moved by a few milliseconds.
+
+- The statistic is the [spike-time tiling coefficient](spiketrains.md), `sttc`, which measures how synchronous
+  two trains are. The value is near 1 if most spikes have a match in the other train within `Δt`, here 20 ms,
+  and near 0 for unrelated trains.
+- The null hypothesis is that `partner` fires independently of `st`. The surrogates of `partner` therefore
+  have intervals with the same mean and variance, on average, but new spike times.
 
 ```@example surr
-y = rebuild(x; data = surrogate(parent(x), IAAFT()))
-y isa RegularTimeseries, dims(y) == dims(x)
+using Distributions                  # needed for gammarenewal
+st = gammarenewal(400, 2.0, 0.025)   # a train of 400 spikes
+partner = surrogate(st, RandomJitter(; Δt = 0.002, σ = 0.005))
+synchrony(z) = sttc(st, z; Δt = 0.02)
+test = SurrogateTest(synchrony, partner, GammaRenewal(); n = 500)
+pvalue(test; tail = :right)
 ```
 
-If `x` has units, strip and restore them: `data = surrogate(ustrip.(parent(x)), IAAFT()) * unit(x)`.
+`SurrogateTest` computes the statistic for the data and for `n` surrogates. `pvalue` returns the fraction of
+surrogates whose statistic is at least as extreme as that of the data. The result 0.0 means that no surrogate
+reaches the value for the data: the two neurons fire together more often than independent neurons would.
+
+`tail = :right` counts the surrogates that reach or exceed the value for the data. The default, `:left`,
+counts those at or below that value.
 
 ## Many surrogates of the same data
 
-`surrogenerator(x, method)` returns a generator, which prepares the calculation once and is faster when
-you need many surrogates. Call it to get each one:
+For many surrogates of the same data, create a *generator* with `surrogenerator(x, method)`. The generator
+prepares the computation once, which is faster, and returns a new surrogate at each call. The example compares
+the largest value of `x` with those of 100 surrogates from `RandomFourier`, which keeps the spectrum:
 
 ```@example surr
 sg = surrogenerator(parent(x), RandomFourier())
-peaks = [maximum(sg()) for _ in 1:100]    # finish with each surrogate before the next call
+peaks = [maximum(sg()) for _ in 1:100]
 maximum(x), extrema(peaks)
 ```
 
-For a plain array, each call writes over the previous surrogate. To keep several, copy each one with
-`copy`.
+The largest value of `x` lies within the range of the surrogates, so the spectrum alone can explain a peak of
+this size.
+
+For a plain array, as here, each call writes over the previous surrogate. Finish with each surrogate before
+the next call, or keep it with `copy`.
 
 ## Spike trains
 
-For spike trains the two methods differ in how much timing they keep. `RandomJitter` moves
-each spike by at least `Δt` plus a half-normal displacement of scale `σ`, so a train stays
-correlated with its surrogate at coarse resolution; `GammaRenewal` draws an entirely new
-train with matched interval statistics. The [spike time tiling coefficient](spiketrains.md), `sttc`,
-measures how synchronous two trains are: near 1 if most spikes have a partner in the other train within
-`Δt`, and near 0 for unrelated trains.
+The two methods for spike trains differ in how much of the timing they keep:
+
+- `RandomJitter` moves each spike by at least `Δt`. The rest of the move is *half-normal*: the absolute value of
+  a normal random number with standard deviation `σ`. The surrogate stays correlated with the data at coarse
+  resolution.
+- `GammaRenewal` draws an entirely new train with the same number of spikes. The intervals come from a gamma
+  distribution that has the mean and variance of the original intervals.
 
 ```@example surr
-using Distributions   # enables gammarenewal
-st = gammarenewal(400, 2.0, 0.025)
 jit = surrogate(st, RandomJitter(; Δt = 0.002, σ = 0.005))
 ren = surrogate(st, GammaRenewal())
 sttc(st, jit; Δt = 0.02), sttc(st, ren; Δt = 0.02)
 ```
 
-## Testing a hypothesis
+At a resolution of 20 ms, the jittered train still matches the data, while the new train is unrelated.
 
-`SurrogateTest` calculates a statistic for the data and for `n` surrogates, and `pvalue` returns the
-fraction of surrogates whose statistic is at least as extreme as that of the data. Here, the null
-hypothesis is that `partner` fires independently of `st`. Its surrogates keep the mean and variance of
-its intervals, but have new spike times:
-
-```@example surr
-partner = surrogate(st, RandomJitter(; Δt = 0.002, σ = 0.005))    # a second, synchronous train
-synchrony(z) = sttc(st, z; Δt = 0.02)
-test = SurrogateTest(synchrony, partner, GammaRenewal(); n = 500)
-pvalue(test; tail = :right)    # 0.0: no surrogate reaches the value for the data
-```
-
-`tail = :right` counts the surrogates that reach or exceed the value for the data; the default, `:left`,
-counts those at or below that value.
-
-With `RandomJitter`, the null hypothesis is that only the approximate timing of the spikes matters. Here,
-each surrogate moves every spike by at least 20 ms:
+In a test, `RandomJitter` represents the null hypothesis that only the approximate timing of the spikes
+matters. Here, each surrogate of `partner` moves every spike by at least 20 ms:
 
 ```@example surr
 jitter = RandomJitter(; Δt = 0.02, σ = 0.02)
 test = SurrogateTest(synchrony, partner, jitter; n = 500)
 pvalue(test; tail = :right)
 ```
+
+Again, no surrogate reaches the value for the data, so the approximate timing alone does not explain the synchrony.
+
+Both methods need spike times that are floating-point numbers without units. Remove units with `ustripall(st)`,
+and convert whole numbers with `spiketrain(float.(spiketimes(st)))`.
+
+## Methods for plain vectors
+
+`TimeseriesToolsSurrogates` also exports the methods of `TimeseriesSurrogates`, such as `RandomShuffle`,
+`AAFT`, and `IAAFT`. These methods take a plain vector without units. On a `ToolsArray`, some of them (for
+example, `RandomShuffle` and `IAAFT`) throw an error. Pass the values, `parent(x)`, and put the result back on
+the time axis with `rebuild`:
+
+```@example surr
+y = rebuild(x; data = surrogate(parent(x), IAAFT()))
+y isa RegularTimeseries, dims(y) == dims(x)
+```
+
+If `x` has units, remove and restore them: `data = surrogate(ustrip.(parent(x)), IAAFT()) * unit(x)`.
 
 ## Reference
 

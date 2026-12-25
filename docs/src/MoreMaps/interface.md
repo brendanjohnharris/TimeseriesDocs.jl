@@ -4,56 +4,29 @@ CurrentModule = MoreMaps
 
 # Extending MoreMaps
 
-`MoreMaps` is extensible: you can add new backends or progress loggers by implementing a small set of methods. The internal scaffolding (`MoreMaps._run_map`) handles preallocation, logger lifecycle, and the per-element closure, so your implementation only needs to describe how work is dispatched and how results are written back.
+If none of the [backends](backends.md) or [progress loggers](progress.md) suits you, write your own. You
+define a type and a few methods, and `MoreMaps` does the rest, such as creating the output and closing the
+logger.
 
-## Backend interface
+## A new backend
 
-A backend is a subtype of `MoreMaps.Backend`. To add a new backend `MyBackend`:
-
-1. Define the type and a `Chart` alias:
-
-   ```julia
-   struct MyBackend <: MoreMaps.Backend end
-   const MyChart = Chart{L, B} where {L, B <: MyBackend}
-   ```
-
-2. Implement `MoreMaps._map(f, C::MyChart, itrs...)`. The recommended pattern is to delegate to `MoreMaps._run_map` and supply only the kernel:
-
-   ```julia
-   function MoreMaps._map(f, C::MyChart, itrs...)
-       return MoreMaps._run_map(f, C, itrs) do g, ys, idxs, xs
-           # Drive `g` over eachindex(idxs); write results into ys[i][].
-           for i in eachindex(idxs)
-               @inbounds ys[i][] = g(i, map(Base.Fix2(getindex, i), xs)...)
-           end
-       end
-   end
-   ```
-
-   The kernel receives:
-
-   - `g(i, x...)`: calls the user function and emits a progress log. Always call this rather than `f` directly.
-   - `ys`: a vector of zero-dimensional views into the preallocated output. Assign with `ys[i][] = value`.
-   - `idxs`: the iteration indices (length is the total work count).
-   - `xs`: leaf views over each input iterable.
-
-   `_run_map` opens the logger before the kernel and closes it afterwards, also if the kernel throws. The kernel must wait for every task it starts, which `@sync` does even when one of them throws.
-
-Here is the whole thing, for a backend that divides the elements between two tasks:
+A backend is a subtype of `MoreMaps.Backend`. The following backend divides the elements between two
+tasks:
 
 ```@example interface
 using MoreMaps
 
-struct Halves <: MoreMaps.Backend end
-const HalvesChart = Chart{L, B} where {L, B <: Halves}
+struct Halves <: MoreMaps.Backend end                     # 1.
+const HalvesChart = Chart{L, B} where {L, B <: Halves}    # 2.
 
-function MoreMaps._map(f, C::HalvesChart, itrs...)
+function MoreMaps._map(f, C::HalvesChart, itrs...)        # 3.
     return MoreMaps._run_map(f, C, itrs) do g, ys, idxs, xs
-        go(range) = for i in range
-            @inbounds ys[i][] = g(i, map(Base.Fix2(getindex, i), xs)...)
+        compute(range) = for i in range
+            x = map(Base.Fix2(getindex, i), xs)    # v[i] for v in xs
+            @inbounds ys[i][] = g(i, x...)
         end
         @sync for start in 1:2
-            Threads.@spawn go(start:2:length(idxs))
+            Threads.@spawn compute(start:2:length(idxs))
         end
     end
 end
@@ -61,34 +34,31 @@ end
 map(x -> x^2, Chart(Halves()), 1:6)
 ```
 
-## Progress logger interface
+1. `Halves` is the type of the backend. You pass a value of this type, `Halves()`, to a `Chart`.
+2. `HalvesChart` stands for every `Chart` with this backend. `B` is the type of the backend. `L` is the
+   [leaf type](leaf.md), which a `Chart` stores as a type parameter rather than as a field.
+3. `MoreMaps._map` runs a map with such a chart. Let `MoreMaps._run_map` do most of the work: it creates
+   the output, opens the logger, calls the `do` block, and closes the logger, also if the block throws an
+   error.
 
-A progress logger is a subtype of `MoreMaps.Progress`. To add a new logger `MyLogger`:
+The `do` block is called the kernel, and decides which task computes which element. The kernel receives:
 
-1. Define the type. If it owns a `RemoteChannel` and consumer `Task`, type those fields concretely (or as `Union{Nothing, ...}` if construction precedes initialization, but assert concretely at use sites):
+| Argument | Meaning |
+|:---|:---|
+| `g` | the function to call for each element, as `g(i, x...)` |
+| `ys` | the places for the results, as zero-dimensional views into the output |
+| `idxs` | the indices of the elements: `length(idxs)` is the total number |
+| `xs` | the elements (leaves) of each input, also as views |
 
-   ```julia
-   mutable struct MyLogger <: MoreMaps.Progress
-       # ...your fields...
-   end
-   ```
+- Call `g` once for each `i` in `eachindex(idxs)`, and store the result with `ys[i][] = value`.
+- Always call `g`, not `f`: `g` calls `f` and also reports the progress.
+- Let the kernel wait for every task that it starts. `@sync` waits, even if one of the tasks throws an
+  error.
 
-2. Implement three methods:
+## A new progress logger
 
-   ```julia
-   MoreMaps.init_log!(P::MyLogger, total::Int)  # called once before mapping
-   MoreMaps.log_log!(P::MyLogger, i::Int)       # called per element, possibly from several threads at once
-   MoreMaps.close_log!(P::MyLogger)             # called once after mapping (in a finally block)
-   ```
-
-   Optional extensions:
-
-   - `MoreMaps.log_log!(P::MyLogger, i::Int, y)`: receive the produced value (e.g. for `QualityLogger`-style scoring). The default forwards to the two-argument form.
-   - `MoreMaps.init_log!(P::MyLogger, total::Int, C::Chart)`: receive the Chart for richer summaries. The default forwards to the two-argument form.
-
-3. If the logger ships events over a `RemoteChannel` to a driver-side consumer `Task`, subtype `MoreMaps.ChannelProgress` instead of `MoreMaps.Progress` and name the fields `channel` and `consumer`: this provides `MoreMaps._open_channel!(P, T)`, `MoreMaps._close_consumer!(P, sentinel)`, and a `Serialization.serialize` method that nulls the consumer so the logger can cross worker boundaries (see `LogLogger.jl` or `CallbackLogger.jl` in the MoreMaps source for the pattern).
-
-A minimal logger that counts how many elements were mapped:
+A progress logger is a subtype of `MoreMaps.Progress` with three methods. The following logger counts the
+elements:
 
 ```@example interface
 struct Counter <: MoreMaps.Progress
@@ -101,23 +71,72 @@ MoreMaps.log_log!(P::Counter, i::Int) = Threads.atomic_add!(P.n, 1)
 MoreMaps.close_log!(P::Counter) = nothing
 
 P = Counter()
-map(sqrt, Chart(Threaded(), P), 1:25);
+map(sqrt, Chart(Threaded(), P), 1:25)
 P.n[]
 ```
 
-The counter is atomic because threaded backends call `log_log!` from several threads at once.
+| Method | Called |
+|:---|:---|
+| `init_log!(P, total)` | once, before the first element |
+| `log_log!(P, i)` | for each element, possibly from several threads at once |
+| `close_log!(P)` | once, at the end, also if your mapped function throws an error |
 
-For a sink that receives each result as it completes, `CallbackLogger` already does this and
-is safe under distributed backends; write a logger of your own when you need to control the
-reporting itself.
+The counter is atomic, that is, safe to change from several threads at once, since a threaded backend
+calls `log_log!` in this way.
 
-## Shared helpers
+If you only want to receive each result as it completes, use [`CallbackLogger`](progress.md#CallbackLogger),
+which is also safe with distributed backends. Write your own logger to control the reporting itself.
 
-Useful utilities for logger implementations:
+### Optional methods
 
-- `MoreMaps._progress_every(total, nlogs)`: compute update granularity.
-- `MoreMaps._format_human_time(seconds)`: pretty-print a duration.
-- `MoreMaps._run_map(kernel!, f, C, itrs)`: the scaffolding described above.
+Two more methods give your logger more information. If you do not define them, `MoreMaps` calls the
+methods with two arguments instead.
+
+- `MoreMaps.log_log!(P, i, y)` also receives the result `y`, for example to compute a score, as
+  `QualityLogger` does.
+- `MoreMaps.init_log!(P, total, C)` also receives the `Chart`, for example to print its settings.
+
+### Events from several processes
+
+A logger can collect its events in one place, as `LogLogger` and `CallbackLogger` do. The events are sent
+through a `RemoteChannel`, a queue that works between processes, to one `Task`, the consumer. The consumer
+runs in the driver process, that is, the process in which you call `map`.
+
+For such a logger, define a subtype of `MoreMaps.ChannelProgress` instead of `MoreMaps.Progress`, and name
+the two fields `channel` and `consumer`:
+
+```julia
+using Distributed: RemoteChannel
+
+mutable struct MyLogger <: MoreMaps.ChannelProgress
+    channel::Union{Nothing, RemoteChannel{Channel{Bool}}}
+    consumer::Union{Nothing, Task}
+    # your own fields
+end
+```
+
+Give both fields concrete types. If the logger is created before the channel and the task, add `Nothing`
+with a `Union`, as here. Then assert the concrete type wherever you use a field, as in `P.consumer::Task`.
+
+A subtype of `MoreMaps.ChannelProgress` can use:
+
+- `MoreMaps._open_channel!(P, T)`, which opens the channel for events of type `T`
+- `MoreMaps._close_consumer!(P, sentinel)`, which sends the last event, `sentinel`, and waits for the
+  consumer to finish
+- a method of `Serialization.serialize` that replaces the consumer by `nothing`, so that the logger can be
+  sent to the worker processes
+
+For complete examples, see
+[`LogLogger.jl`](https://github.com/brendanjohnharris/MoreMaps.jl/blob/main/src/LogLogger.jl) and
+[`CallbackLogger.jl`](https://github.com/brendanjohnharris/MoreMaps.jl/blob/main/src/CallbackLogger.jl) in
+the source of `MoreMaps`.
+
+## Helper functions
+
+- `MoreMaps._progress_every(total, nlogs)` gives the number of elements between two reports.
+- `MoreMaps._format_human_time(seconds)` returns a duration as a short string, such as `"10s"`.
+- `MoreMaps._run_map(kernel!, f, C, itrs)` runs a kernel, as described in
+  [A new backend](#A-new-backend).
 
 ```@docs
 MoreMaps._run_map

@@ -4,7 +4,13 @@ CurrentModule = MoreMaps
 
 # Reference
 
-`Chart(; backend, progress, leaf, expansion)` holds the settings of a map. The same four can be given as positional arguments in any order. [Basics](index.md#Basics) explains each one. The default expansion, `NoExpansion()`, pairs the inputs element by element.
+`Chart(; backend, progress, leaf, expansion)` holds the settings of a map, which are explained in
+[Basics](index.md#Basics). You can also give the values without keywords, in any order. The default
+expansion, `NoExpansion()`, pairs the inputs element by element.
+
+```@index
+Pages = ["reference.md"]
+```
 
 ```@autodocs
 Modules=[MoreMaps,

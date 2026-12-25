@@ -4,91 +4,130 @@ CurrentModule = TimeseriesBase
 
 # Dates
 
-Time lookups can be `Date`/`DateTime` values (instants) or `Period`s (durations) rather than
-numbers, in which case the series is a [`DateTimeseries`](@ref). A lookup built from a
-`Dates` range is regular, so the series is also a [`RegularTimeseries`](@ref).
+The times of a series can be `Date` or `DateTime` values instead of numbers. You can then average the
+series by month or by year, while spectra and interpolation need the dates converted to numbers first.
+
+## A series with dates
+
+Give a range of dates as the times. The series below has a sample every 6 hours for one year, and repeats
+every day:
 
 ```@example dates
 using TimeseriesTools, Dates, Statistics
-t = DateTime(2024, 1, 1):Hour(6):DateTime(2024, 12, 31)
-y = Timeseries(sin.(2π .* (1:length(t)) ./ 4) .+ 0.1 .* randn(length(t)), t)
-y isa DateTimeseries, y isa RegularTimeseries
+t = DateTime(2024, 1, 1):Hour(6):DateTime(2024, 12, 31, 18)
+n = length(t)
+cycle = sin.(2π .* (1:n) ./ 4)                # 4 samples per day
+x = Timeseries(cycle .+ 0.1 .* randn(n), t)
+x isa DateTimeseries, x isa RegularTimeseries
 ```
 
-## Sampling metadata
+- The times can also be durations, such as `Hour(6)` (see [Dates and durations](#Dates-and-durations)).
+- With dates or durations as times, a series is a [`DateTimeseries`](@ref). If the times are a range, the series
+  is also a [`RegularTimeseries`](@ref).
 
-[`samplingperiod`](@ref) and [`duration`](@ref) return `Period`s. A rate needs a fixed
-duration to divide into, so [`samplingrate`](@ref) and [`nyquist`](@ref) return a `Unitful`
-quantity (a `Hour(6)` step gives `1/21600 s^-1`), and throw for a calendar period (`Year`,
-`Month`, `Quarter`), which has no fixed length.
+## Averages by month or year
+
+`groupby`, from `DimensionalData`, collects the samples that belong to the same month or year. Here, the
+mean for each month:
 
 ```@example dates
-samplingperiod(y), Day(duration(y)), samplingrate(y)
+monthly = mean.(groupby(x, 𝑡 => month))
 ```
 
-## Windowing and grid repair
+`mean.(groupby(x, 𝑡 => year))` gives the yearly means. In a series of several years, `month` collects all
+Januaries in one group, while `yearmonth` keeps the years apart.
 
-[`buffer`](@ref), [`window`](@ref), and [`coarsegrain`](@ref) label each window with the mean of
-its own time values, rounded to a whole day on an axis of `Date`s. [`delayembed`](@ref) labels each row with the time of its last sample.
+## Sampling period and rate
+
+[`samplingperiod`](@ref) and [`duration`](@ref) return a `Period`, such as `Hour(6)`. Divide a duration by
+`Day(1)` to get the number of days. [`samplingrate`](@ref) returns a rate per second, with a unit from
+`Unitful`:
 
 ```@example dates
-daily = buffer(y, 4)      # 4 samples of 6 h: one buffer per day
-times(daily)[1:3]
+samplingperiod(x), duration(x) / Day(1), samplingrate(x)
 ```
 
-On an axis of `Date`s or `DateTime`s, these functions need a step of fixed length, and `buffer`,
-`window`, and `delayembed` throw a `MethodError` on monthly, quarterly, or yearly data. Group such a
-series by calendar period instead: `mean.(groupby(y, 𝑡 => year))` gives the yearly means.
+- One sample every 6 hours is a sampling rate of `1/21600 s^-1`.
+- [`nyquist`](@ref) returns the Nyquist frequency, half the sampling rate, in the same unit.
+- Years, quarters, and months have no fixed length. If the sampling period is a `Year`, `Quarter`, or
+  `Month`, `samplingrate` and `nyquist` throw an error.
 
-[`regularize`](@ref) repairs a nominally regular lookup that has drifted. On a `Dates`
-lookup the fit runs on exact integer offsets, `atol` may be given as a `Period`, and the
-default tolerance is exact, since a `Dates` lookup carries no float jitter. (The older
-`rectify`, `rectifytime` and `matchdim` reject a `Dates` lookup and point here.)
+## Windows
+
+[`buffer`](@ref) cuts a series into windows with the same number of samples. The label of each window is the
+mean of its times:
 
 ```@example dates
-jitter = Millisecond.(rand(-200:200, length(t)))
-z = Timeseries(parent(y), collect(t) .+ jitter)   # irregular: every stamp is off by up to 0.2 s
+daily = buffer(x, 4)      # 4 samples of 6 h: one window per day
+collect(times(daily)[1:3])
+```
+
+The first window holds the samples at 0:00, 6:00, 12:00, and 18:00, so its label is 9:00.
+
+- [`window`](@ref) and [`coarsegrain`](@ref) label their windows in the same way. If the times are `Date`
+  values, the labels are rounded to a whole day.
+- [`delayembed`](@ref) labels each row with the time of its last sample.
+- With dates, these functions need a sampling period of fixed length. On monthly, quarterly, or yearly data,
+  `buffer`, `window`, and `delayembed` throw a `MethodError`. Group such a series
+  [by calendar period](#Averages-by-month-or-year) instead.
+
+## Slightly irregular times
+
+If the recorded times are a little off, the series is not regular:
+
+```@example dates
+jitter = Millisecond.(rand(-200:200, n))
+z = Timeseries(parent(x), collect(t) .+ jitter)   # off by up to 0.2 s
 z isa RegularTimeseries
 ```
 
+[`regularize`](@ref) replaces such times by a regular grid. The keyword `atol` sets the largest deviation to
+accept, here one second:
+
 ```@example dates
 r = regularize(z; atol = Second(1))
-r isa RegularTimeseries, times(r)[1:2]
+r isa RegularTimeseries
 ```
 
-The grid is fitted by least squares over all the stamps, so it need not pass through the
-first one: here it can start a few milliseconds before or after midnight.
+```@example dates
+collect(times(r)[1:2])     # 6 hours apart
+```
+
+- The grid is fitted to all times by least squares, so it need not pass through the first one. Here, the grid
+  can start a few milliseconds before or after midnight.
+- Dates are whole numbers of milliseconds or days, without rounding errors. The default of `atol` is
+  therefore zero for dates, which accepts no deviation at all.
+- The older functions `rectify`, `rectifytime`, and `matchdim` do not accept dates. The error message points
+  to `regularize`.
 
 ## Spectra and interpolation
 
-Spectra, wavelet transforms, and interpolation throw a `MethodError` on an axis of dates. Replace the
-dates by the time since the first sample, here in days:
+Spectra, wavelet transforms, and interpolation throw a `MethodError` on an axis of dates. With
+[`relabel`](@ref) (new in version 0.3.1 of `TimeseriesBase`), replace the dates by the time since the first
+sample, here in days:
 
 ```@example dates
-h = relabel(y, 𝑡 => range(0; step = samplingperiod(y) / Day(1), length = length(y)))
+days = range(0; step = samplingperiod(x) / Day(1), length = n)
+h = relabel(x, 𝑡 => days)
 S = powerspectrum(h, 1 / 28)      # averaged over 28-day windows
 freqs(S)[argmax(S)]               # one cycle per day
 ```
 
-## Calendar operations
+## Dates and durations
 
-Because the lookup is a calendar, DimensionalData's grouping works directly: here the
-monthly mean.
+A date is a point in the calendar, while a duration, stored as a `Period` such as `Hour(6)`, is the time that
+has passed since some start. A few functions treat the two differently:
 
-```@example dates
-monthly = mean.(groupby(y, 𝑡 => month))
-```
+- [`stitch`](@ref) joins series end to end. With dates, the result continues the calendar from the start of the
+  first series. With numbers or durations, the new times start one sampling period after zero.
+- [`regularize`](@ref) with `zero = true` lets the times start at zero, so the result has durations even if
+  the input has dates.
+- Saving to a `.tsv` file writes dates in the ISO 8601 format and durations as plain numbers. The header of
+  the file holds the type, so [`loadtimeseries`](@ref) returns the original dates or durations (see
+  [Saving and loading](io.md)).
 
-[`stitch`](@ref) preserves an instant axis, continuing the calendar from the first series'
-own start; a numeric or `Period` index restarts one step from the origin instead.
-`regularize(...; zero = true)` deliberately returns a `Period` axis, since elapsed time is a
-duration rather than an instant.
-
-Saving to `.tsv` writes instants as ISO 8601 and periods as bare counts, recording the type in
-the header so that [`loadtimeseries`](@ref) restores it; see [IO](io.md).
-
-`Dates.Time` (a time of day) and lookups mixing several `Period` types are not supported. A series can
-be built from either, but [`regularize`](@ref) and saving to `.tsv` throw an `ArgumentError`.
+`Dates.Time` (a time of day) and times that mix several `Period` types are not supported. You can make a
+series from either, but [`regularize`](@ref) and saving to `.tsv` throw an `ArgumentError`.
 
 ## Reference
 

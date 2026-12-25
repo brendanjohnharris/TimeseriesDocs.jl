@@ -47,7 +47,7 @@
     --vp-c-text-3: var(--c-abyad-base);
     --vp-c-gray-1: var(--c-chernoe-lighter);
     --vp-c-gray-2: var(--c-chernoe-light);
-    --vp-c-gray-3: var(--c-abyad-dark);
+    --vp-c-gray-3: var(--c-chernoe-light);
 
     --vp-c-brand-1: var(--c-baikal-base);
     --vp-c-brand-2: var(--c-baikal-light);
@@ -87,6 +87,9 @@
 
 .dark {
     --vp-home-hero-image-filter: blur(60px) opacity(0.45);
+    --vp-button-brand-text: var(--c-chernoe-dark);
+    --vp-button-brand-hover-text: var(--c-chernoe-dark);
+    --vp-button-brand-active-text: var(--c-chernoe-dark);
 }
 
 /* ------------------------------------------------------------------ *
@@ -178,6 +181,15 @@
 .vp-doc div[class^="language- "] {
     background-color: var(--tt-output-bg);
 }
+/* The colors that Julia prints are too pale for the light theme */
+:root:not(.dark) .vp-doc div[class^="language- "] code {
+    filter: brightness(0.55);
+}
+
+/* Figures have a white background, so soften their corners in the dark theme */
+.vp-doc img {
+    border-radius: 8px;
+}
 
 /* Tables: soften, brand the header row */
 .vp-doc th {
@@ -197,7 +209,7 @@
  * ------------------------------------------------------------------ */
 .vp-doc .gallery {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
     gap: 18px;
     margin: 24px 0;
 }
@@ -223,6 +235,7 @@
     width: 100% !important;
     height: auto !important;
     display: block;
+    border-radius: 0;
 }
 .vp-doc .gallery figure p:last-child {
     padding: 10px 14px 12px;

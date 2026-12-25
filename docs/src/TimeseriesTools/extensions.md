@@ -4,71 +4,97 @@ CurrentModule = TimeseriesTools
 
 # Extensions
 
-`TimeseriesTools` exposes most of its analysis surface as package extensions. The
-function stubs live in core, but each method is only loaded when you `using` the
-corresponding package. This keeps the base load light and prevents the package from
-pulling unwanted heavy dependencies (`CUDA`, `Makie`, `DSP`, …) into every project.
+An *extension* is a part of a package that Julia loads only after you load another package. Find the function
+you need in the tables below, then install and load the package in the same row: for `bandpass`, write
+`using DSP`.
+
+Most analysis functions of `TimeseriesTools` need an extension. Large packages, such as `CUDA`, `Makie`, and
+`DSP`, are therefore loaded only in the projects that use them.
 
 ## TimeseriesTools
 
-| Extension | Loaded by | Provides |
-|---|---|---|
-| `DSPExt` | `using DSP` | [`bandpass`](@ref), [`highpass`](@ref), [`lowpass`](@ref), `DSP.hilbert` on time series, [`analyticphase`](@ref), [`analyticamplitude`](@ref), [`instantaneousfreq`](@ref), [`isoamplitude`](@ref), [`phasestitch`](@ref), [`downsample`](@ref) |
-| `DataInterpolationsExt` | `using DataInterpolations` | [`interpolate`](@ref), [`upsample`](@ref), [`resample`](@ref), [`impute`](@ref) (1-D, per axis) |
-| `DataInterpolationsNDExt` | `using DataInterpolationsND` | [`interpolate`](@ref), [`upsample`](@ref), [`resample`](@ref) (joint fit over several axes) |
-| `NaturalNeighboursExt` | `using NaturalNeighbours` | [`interpolate`](@ref) for a 2-D array by natural-neighbour (Sibson) interpolation |
-| `ContinuousWaveletsExt` | `using ContinuousWavelets` | [`waveletspectrogram`](@ref) |
-| `CUDAExt` | `using CUDA` | `CuArray(x::AbstractTimeseries)`, which moves the data to the GPU and keeps the dimensions. `waveletspectrogram` of such an array stays on the device |
-| `DistributionsExt` | `using Distributions` | [`pointprocess!`](@ref), [`gammarenewal`](@ref), [`gammarenewal!`](@ref) |
-| `AutocorrelationsExt` | `using Autocorrelations` | `fftacf` and `dotacf` on time series, returning a series indexed by lag (their `!` forms return a plain vector), and [`msdist`](@ref) |
-| `BootstrapExt` | `using Bootstrap` | [`bootstrapmean`](@ref), [`bootstrapmedian`](@ref), [`bootstrapaverage`](@ref) |
-| `ComplexityMeasuresExt` | `using ComplexityMeasures` | `StateSpaceSet(x::AbstractToolsArray)`, which converts an array for the estimators of ComplexityMeasures |
-| `GeneralizedPhaseExt` | `using GeneralizedPhase` | `GeneralizedPhase.generalized_phase` on a `RegularTimeseries`, column by column |
-| `OptimExt` | `using Optim, ForwardDiff` | MAPPLE refinement ([`fit!`](@ref)) and uncertainties ([`vcov`](@ref), [`stderror`](@ref)) |
+| Load | Adds |
+|:---|:---|
+| `using DSP` | Filters: [`bandpass`](@ref), [`highpass`](@ref), [`lowpass`](@ref). Phase and amplitude: `DSP.hilbert` of a series, [`analyticphase`](@ref), [`analyticamplitude`](@ref), [`instantaneousfreq`](@ref), [`isoamplitude`](@ref). Lower sampling rates: [`downsample`](@ref). Joined segments: [`phasestitch`](@ref) |
+| `using DataInterpolations` | New time points and missing values, along each axis separately: [`interpolate`](@ref), [`upsample`](@ref), [`resample`](@ref), [`impute`](@ref) |
+| `using DataInterpolationsND` | One fit over several axes: [`interpolate`](@ref), [`upsample`](@ref), [`resample`](@ref) |
+| `using NaturalNeighbours` | Natural-neighbor (Sibson) interpolation of a matrix: [`interpolate`](@ref) |
+| `using ContinuousWavelets` | Wavelet spectrograms: [`waveletspectrogram`](@ref) |
+| `using Optim, ForwardDiff` | Refined spectral fits with a [`MAPPLE`](@ref) model: [`fit!`](@ref). Uncertainties of the fitted parameters: [`vcov`](@ref), [`stderror`](@ref) |
+| `using Distributions` | Simulated spike trains: [`gammarenewal`](@ref), [`gammarenewal!`](@ref), [`pointprocess!`](@ref) |
+| `using Autocorrelations` | Autocorrelations as a series indexed by lag: `fftacf`, `dotacf` (`fftacf!` and `dotacf!` return a plain vector). Mean-squared displacements: [`msdist`](@ref) |
+| `using Bootstrap` | Averages with bootstrap confidence intervals: [`bootstrapmean`](@ref), [`bootstrapmedian`](@ref), [`bootstrapaverage`](@ref) |
+| `using ComplexityMeasures` | `StateSpaceSet(x)` of a labeled array, for the estimators of `ComplexityMeasures` |
+| `using GeneralizedPhase` | `GeneralizedPhase.generalized_phase` of a regularly sampled series, for each variable separately |
+| `using CUDA` | `CuArray(x)`, which moves a series to the GPU and keeps its dimensions. The `waveletspectrogram` of such a series stays on the GPU |
 
-Loading an extension package does not change the way you call these functions, unless that package
-exports the same name (see [Names exported twice](#Names-exported-twice)): `downsample(x, 4)` is written
-the same way whether or not `DSP` is loaded, but it only has a method once it is.
+The extra package does not change how you call a function: `downsample(x, 4)` throws an error until `DSP` is
+loaded, and works afterwards. The only exceptions are [names exported twice](#Names-exported-twice).
 
 ## TimeseriesBase
 
-Re-exported by `TimeseriesTools`, with two extensions of its own.
+`using TimeseriesTools` also gives you the functions of `TimeseriesBase`, which has two extensions of its own:
 
-| Extension | Loaded by | Provides |
-|---|---|---|
-| `JLD2Ext` | `using JLD2` | [`loadtoolsarray`](@ref) and [`toolsarray_typemap`](@ref), which load a stored array whose custom dimension types are not defined in the current session. [`savetimeseries`](@ref) and [`loadtimeseries`](@ref) also use `JLD2`, for `.jld2` files |
-| `SciMLBaseExt` | `using SciMLBase` (or a solver package such as `OrdinaryDiffEq`) | `Timeseries(sol)` for an ODE solution, and for an `EnsembleSolution`. See [Time series](base/timeseries.md#From-differential-equation-solutions) |
+| Load | Adds |
+|:---|:---|
+| `using JLD2` | `.jld2` files: [`savetimeseries`](@ref), [`loadtimeseries`](@ref). Stored arrays with custom dimension types that the current session does not define: [`loadtoolsarray`](@ref), [`toolsarray_typemap`](@ref) |
+| `using SciMLBase`, or a solver package such as `OrdinaryDiffEq` | `Timeseries(sol)` of an [ODE solution](base/timeseries.md#From-differential-equation-solutions) or an `EnsembleSolution` |
 
-## Other packages in the family
+## Other packages
 
-| Package | Extension | Loaded by | Provides |
-|---|---|---|---|
-| `TimeseriesMakie` | `TimeseriesToolsExt` | `using TimeseriesTools` | `plot` of a `ToolsArray` picks `lines`, `heatmap` or `volume`; the spike recipes and [`spectrumplot`](@ref TimeseriesMakie.spectrumplot) accept labeled arrays. See [TimeseriesMakie](../TimeseriesMakie/index.md) |
-| `TimeseriesToolsSurrogates` | `TimeseriesToolsExt` | `using TimeseriesTools` | The surrogates of a `SpikeTrain` or `ToolsArray` have the same type. See [Surrogates](analysis/surrogates.md) |
-| `TimeseriesFeatures` | `TimeseriesToolsExt` | `using TimeseriesTools` | `TimeseriesTools.timescale`, the lag at which the autocorrelation first crosses zero. See [Statistics](analysis/stats.md#Autocorrelation) |
-| `TimeseriesFeatures` | `DSPExt` | `using DSP` | `BandPower`, and the features of the analytic signal, such as `Analytic_Amplitude` |
-| `TimeseriesFeatures` | `AssociationsExt` | `using Associations` | `MI_Kraskov_NN_20`, a mutual information |
-| `Normalization` | `DimensionalDataExt` | `using DimensionalData` | `UnitEnergy` accounts for the grid spacing of a regularly sampled array |
-| `Normalization` | `UnitfulExt` | `using Unitful` | Fitting and normalizing arrays of `Quantity` values, with [some limits](../Normalization/index.md#Extensions) |
-| `Normalization` | `DataFramesExt` | `using DataFrames` | `fit`, `normalize!` and `denormalize!` on a `DataFrame` |
-| `MoreMaps` | `DaggerExt`, `OhMyThreadsExt`, `PolyesterExt` | `using Dagger` / `OhMyThreads` / `Polyester` | The `Daggermap`, `OhMyThreaded` and `Polyestered` backends. See [Backends](../MoreMaps/backends.md) |
-| `MoreMaps` | `ProgressLoggingExt`, `TermExt` | `using ProgressLogging` / `Term` | The `ProgressLogger` and `TermLogger` progress loggers. See [Progress](../MoreMaps/progress.md) |
-| `MoreMaps` | `DimensionalDataExt` | `using DimensionalData` | `map` over `Dimension` arguments. See [Expansions](../MoreMaps/expansion.md#Dimension-sweeps) |
+### TimeseriesMakie
+
+| Load | Adds |
+|:---|:---|
+| `using TimeseriesTools` | [Plots](../TimeseriesMakie/index.md) of labeled arrays: `plot` chooses `lines`, `heatmap`, or `volume`, and the spike recipes and [`spectrumplot`](@ref TimeseriesMakie.spectrumplot) accept such arrays |
+
+### TimeseriesToolsSurrogates
+
+| Load | Adds |
+|:---|:---|
+| `using TimeseriesTools` | [Surrogates](analysis/surrogates.md) (randomized copies of a series) that keep the type of the original: a `SpikeTrain` or a `ToolsArray` |
+
+### TimeseriesFeatures
+
+| Load | Adds |
+|:---|:---|
+| `using TimeseriesTools` | `TimeseriesTools.timescale`, the lag at which the [autocorrelation](analysis/stats.md#Autocorrelation) first crosses zero |
+| `using DSP` | The feature `BandPower`, and the features of the analytic signal, such as `Analytic_Amplitude` |
+| `using Associations` | The feature `MI_Kraskov_NN_20`, a mutual information |
+
+### Normalization
+
+| Load | Adds |
+|:---|:---|
+| `using DimensionalData` | A `UnitEnergy` that accounts for the sampling period of a regularly sampled array |
+| `using Unitful` | `fit` and `normalize` for arrays with units (`Quantity` values), with [some limits](../Normalization/index.md#Extensions) |
+| `using DataFrames` | `fit`, `normalize!`, and `denormalize!` for a `DataFrame` |
+
+### MoreMaps
+
+| Load | Adds |
+|:---|:---|
+| `using Dagger` | The [backend](../MoreMaps/backends.md) `Daggermap` |
+| `using OhMyThreads` | The backend `OhMyThreaded` |
+| `using Polyester` | The backend `Polyestered` |
+| `using ProgressLogging` | The [progress logger](../MoreMaps/progress.md) `ProgressLogger` |
+| `using Term` | The progress logger `TermLogger` |
+| `using DimensionalData` | `map` over [dimensions](../MoreMaps/expansion.md#Dimension-sweeps) |
 
 ## Names exported twice
 
-A few of these packages export a name that `TimeseriesTools` also exports. With both loaded, Julia
-does not choose between them, and using the name throws an `UndefVarError`:
+Some packages export a name that `TimeseriesTools` also exports. With both loaded, Julia does not choose
+between the two, and the name alone throws an `UndefVarError`:
 
 | Name | Also exported by |
-|---|---|
+|:---|:---|
 | [`resample`](@ref) | `DSP` |
 | [`downsample`](@ref) | `ComplexityMeasures` |
 | [`interpolate`](@ref) | `NaturalNeighbours` |
 | `name` | `ContinuousWavelets` |
 | `width`, `Mixed` | Makie and its backends |
 
-Name the one you want at the top of a script, or write `TimeseriesTools.resample` in each call:
+Choose one of the two at the top of a script, or write `TimeseriesTools.resample` in each call:
 
 ```julia
 using TimeseriesTools, DataInterpolations, DSP
@@ -77,25 +103,27 @@ using TimeseriesTools: resample
 
 ## Missing extensions
 
-Calling an extension method before loading its package throws a `MethodError`. For most functions,
-`TimeseriesTools` adds a hint naming the package to load:
+If you call a function of `TimeseriesTools` before you load the package it needs, Julia throws a
+`MethodError`. For most functions, a hint at the end of the message names that package:
 
 ```julia-repl
 julia> using TimeseriesTools
 
 julia> impute(Timeseries(randn(100), 0.0:0.01:0.99))
 ERROR: MethodError: no method matching impute(::ToolsArray{Float64, 1, …})
-The function `impute` exists, but no method is defined for this combination of argument types.
+The function `impute` exists, but no method is defined for this
+combination of argument types.
 
-Hint: calling `impute` requires the DataInterpolationsExt extension. Run `using DataInterpolations` to enable it.
+Hint: calling `impute` requires the DataInterpolationsExt extension.
+Run `using DataInterpolations` to enable it.
 ```
 
-These functions have no hint:
+These functions give no hint:
 
 - `bandpass`, `highpass`, and `lowpass` need `DSP`.
 - `fit!`, `vcov`, and `stderror` of a [`MAPPLE`](@ref) model need `Optim` and `ForwardDiff`.
 - [`loadtoolsarray`](@ref) needs `JLD2`.
 - `TimeseriesTools.timescale` needs `TimeseriesFeatures`.
 
-The single-argument forms of `bandpass`, `highpass`, and `lowpass` work without `DSP`: `bandpass(x)`
-returns `x` unchanged, so an optional filtering step in a pipeline stays valid.
+Without a band, the three filters work even if `DSP` is not loaded: `bandpass(x)` returns `x` unchanged. In a
+script, you can therefore make the filter optional.

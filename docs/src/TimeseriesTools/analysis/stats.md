@@ -4,85 +4,75 @@ CurrentModule = TimeseriesTools
 
 # Statistics
 
-Statistical helpers for time series. Spike-train statistics (`fano_factor`, `sttc`,
-`stoic`) are on the [Spike trains](spiketrains.md) page.
+These functions measure how a series resembles its own past, how far it moves within a given time, and how
+certain an average over trials is. For spike trains, see `fano_factor`, `sttc`, and `stoic` on the
+[Spike trains](spiketrains.md) page.
 
-## Displacement over a lag
+Most of the functions need another package, which you load with `using`:
 
-[`msdist`](@ref) is the mean-squared displacement: the average squared difference between
-samples a given lag apart. [`madev`](@ref) averages the absolute difference instead, so it stays
-finite for some heavy-tailed processes (e.g. Lévy flights with 1 < α < 2). `msdist` needs
-`Autocorrelations` to be loaded.
+| Task | Function | Package |
+|:---|:---|:---|
+| Compute an autocorrelation | `fftacf`, `dotacf` | `Autocorrelations` |
+| Find its first zero crossing | `TimeseriesTools.timescale` | `TimeseriesFeatures` |
+| Get a mean and its confidence interval | [`bootstrapmean`](@ref) | `Bootstrap` |
+| Get a median and its confidence interval | [`bootstrapmedian`](@ref) | `Bootstrap` |
+| The same for any other average | [`bootstrapaverage`](@ref) | `Bootstrap` |
+| Measure squared displacements over a lag | [`msdist`](@ref) | `Autocorrelations` |
+| Measure absolute displacements over a lag | [`madev`](@ref) | none |
+| Apply complexity measures | `StateSpaceSet` | `ComplexityMeasures` |
 
-Both return a series indexed by lag. `madev` takes the lags in time units, as multiples of the
-sampling period, but `msdist` counts them in samples:
+## Autocorrelation
+
+The *autocorrelation* is the correlation between a series and a copy of itself delayed by a *lag*. `fftacf`
+computes the autocorrelation at several lags, here for a 1 Hz rhythm in noise:
 
 ```@example stats
 using TimeseriesTools, Autocorrelations, Random
 Random.seed!(0)
-x = Timeseries(cumsum(randn(10000)), 0.0:0.001:9.999)   # a random walk
-madev(x, 0.001:0.001:0.1)[[1, 10, 100]]      # lags of 1, 10, and 100 ms
-```
-
-```@example stats
-msdist(x, 1:100)[[1, 10, 100]]      # the same lags, in samples
-```
-
-For a random walk, the mean-squared displacement is proportional to the lag.
-
-Without lags, `madev` uses every lag from one sampling period to half of the series. For lags in samples,
-write `madev(x, (1:100) .* samplingperiod(x))`.
-
-```@docs
-madev
-msdist
-```
-
-## Autocorrelation
-
-With `Autocorrelations` loaded, its functions `fftacf` and `dotacf` accept a regular univariate
-series. They return the same result, indexed by lag: `fftacf` is faster for many lags, and `dotacf` for a
-few. Lags are counted in samples. By default the mean is not subtracted and the result is not
-normalized, so set both keywords for an autocorrelation that starts at 1:
-
-```@example stats
-using CairoMakie, TimeseriesMakie
 t = 0:0.01:60
-y = Timeseries(sin.(2π .* t) .+ randn(length(t)), t)   # 1 Hz rhythm in noise
-r = fftacf(y, 0:300; demean = true, normalize = true)
+y = Timeseries(sin.(2π .* t) .+ randn(length(t)), t)    # 1 Hz in noise
+r = fftacf(y, 0:300; demean = true, normalize = true)   # lags up to 3 s
+
+using CairoMakie, TimeseriesMakie
 lines(times(r), collect(r);
       axis = (; xlabel = "Lag (s)", ylabel = "Autocorrelation"))
 ```
 
-The noise adds to lag zero and only small fluctuations elsewhere, while the rhythm returns at every
-multiple of its period.
+The noise raises the peak at lag zero, but causes only small fluctuations at other lags. The rhythm returns at
+every multiple of its period.
 
-`TimeseriesTools.timescale` returns the lag at which the autocorrelation first crosses zero. The
-method comes with [TimeseriesFeatures.jl](https://github.com/brendanjohnharris/TimeseriesFeatures.jl),
-which must be loaded:
+- By default, the mean is not subtracted and the result is not normalized. Set both `demean` and `normalize`
+  for an autocorrelation that starts at 1.
+- Give the lags in samples. The result is a series indexed by lag, in time units.
+- `dotacf` gives the same result as `fftacf`. For a few lags, `dotacf` is faster, and for many lags, `fftacf`.
+- The series must be regular, with equally spaced time points, and have only one variable.
+
+`TimeseriesTools.timescale` gives the lag at which the autocorrelation first crosses zero. The function needs
+[`TimeseriesFeatures`](https://github.com/brendanjohnharris/TimeseriesFeatures.jl):
 
 ```@example stats
 using TimeseriesFeatures
 TimeseriesTools.timescale(y)      # a quarter of the 1 s period
 ```
 
-`msdist`, `fftacf`, `dotacf`, and `TimeseriesTools.timescale` need values without units, so pass
-`ustripall(x)` for a series with units.
+All three functions need values without units. For a series with units, pass `ustripall(y)`.
 
 ## Bootstrap confidence intervals
 
-With [`Bootstrap`](https://github.com/juliangehring/Bootstrap.jl) loaded, [`bootstrapmean`](@ref)
-and [`bootstrapmedian`](@ref) return an average together with its confidence interval.
-[`bootstrapaverage`](@ref) does the same for any other average. Here, the average is taken over
-40 trials at each time point:
+[`bootstrapmean`](@ref) and [`bootstrapmedian`](@ref) return an average together with its confidence interval.
+The *bootstrap* recomputes the average for many random resamples of the values, to see how much the average
+varies. Both functions need [`Bootstrap`](https://github.com/juliangehring/Bootstrap.jl). Here, the mean is
+taken over 40 trials at each time point:
 
 ```@example stats
 using Bootstrap
 t = 0.01:0.01:1
 trials = Timeseries(sin.(2π .* t) .+ randn(100, 40), t, Obs(1:40))
-m = bootstrapmean(trials; dims = 2)
+m = bootstrapmean(trials; dims = 2)    # over the second dimension, Obs
 m.average[1:3]
 ```
+
+`m.average` is the mean, and `m.confint` holds the lower and the upper limit of the interval:
 
 ```@example stats
 fig = Figure()
@@ -94,19 +84,54 @@ axislegend(ax)
 fig
 ```
 
-At least five values are needed. With fewer, the average and both limits are `NaN`, without a warning.
+- [`bootstrapaverage`](@ref) does the same for any other average, given as its first argument.
+- At least five values are needed. With fewer, the average and both limits are `NaN`, without a warning.
+- The values are resampled as if they were independent, which suits trials or subjects. For the time points of
+  a single series whose neighboring samples are similar, the interval is too narrow.
 
-The values are resampled as if they were independent, which suits trials or subjects. For the
-time points of a single series whose neighboring samples are similar, the interval is too narrow.
+## Displacement over a lag
+
+[`msdist`](@ref) gives the *mean-squared displacement*: the average squared difference between samples a given
+lag apart. The example is a random walk, sampled at 1 kHz:
+
+```@example stats
+Random.seed!(0)
+x = Timeseries(cumsum(randn(10000)), 0.0:0.001:9.999)   # a random walk
+msdist(x, 1:100)[[1, 10, 100]]            # lags of 1, 10, and 100 samples
+```
+
+For a random walk, the mean-squared displacement is proportional to the lag.
+
+[`madev`](@ref) averages the absolute difference instead. The result stays finite for some *heavy-tailed*
+processes, in which rare steps are extremely large, such as Lévy flights whose stability index α lies between
+1 and 2. For the same random walk:
+
+```@example stats
+madev(x, 0.001:0.001:0.1)[[1, 10, 100]]   # the same lags, in seconds
+```
+
+- Without lags, `madev` uses every lag from one sampling period to half of the series.
+- Both functions return a series indexed by lag, but `msdist` takes the lags in samples, and `madev` in time
+  units, as multiples of the sampling period. For lags in samples, write
+  `madev(x, (1:100) .* samplingperiod(x))`.
+- `msdist` needs `Autocorrelations` and values without units. For a series with units, pass `ustripall(x)`.
+
+## Complexity measures
+
+To apply the estimators of [`ComplexityMeasures`](https://github.com/JuliaDynamics/ComplexityMeasures.jl) to a
+series or another `ToolsArray`, first convert the array to a `StateSpaceSet`, the data type of that package:
+
+```julia
+using ComplexityMeasures
+StateSpaceSet(x)
+```
+
+## Reference
 
 ```@docs
 bootstrapaverage
 bootstrapmean
 bootstrapmedian
+madev
+msdist
 ```
-
-## Complexity measures
-
-Loading [`ComplexityMeasures`](https://github.com/JuliaDynamics/ComplexityMeasures.jl)
-lets its `StateSpaceSet` be built from a `ToolsArray`, so the estimators of that package
-can be applied to the package's arrays after that conversion.

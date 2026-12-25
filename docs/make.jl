@@ -97,7 +97,9 @@ for (pkg, dest) in changelogs
     ```
 
     """
-    write(joinpath(@__DIR__, "src", dest), header * read(src, String))
+    # Documenter prints Markdown's reference links as text, so drop the definitions and brackets
+    text = replace(read(src, String), r"^\[.+\]: http.*\n?"m => "", r"^## \[(.+?)\]"m => s"## \1")
+    write(joinpath(@__DIR__, "src", dest), header * text)
 end
 
 format = DocumenterVitepress.MarkdownVitepress(;
@@ -112,25 +114,25 @@ timeseriestools = [
     "Core types and utilities" => [
         "Arrays and dimensions" => "TimeseriesTools/base/arrays.md",
         "Time series" => "TimeseriesTools/base/timeseries.md",
-        "Spectra" => "TimeseriesTools/base/spectra.md",
-        "Unitful integration" => "TimeseriesTools/base/unitful.md",
+        "Spectrum arrays" => "TimeseriesTools/base/spectra.md",
+        "Units" => "TimeseriesTools/base/unitful.md",
         "Dates" => "TimeseriesTools/base/dates.md",
-        "Utilities" => "TimeseriesTools/base/utils.md",
-        "Operators" => "TimeseriesTools/base/operators.md",
-        "IO" => "TimeseriesTools/base/io.md",
-        "Changelog" => "TimeseriesTools/base/changelog.md",
+        "Sampling, windows, and derivatives" => "TimeseriesTools/base/utils.md",
+        "Shift operators" => "TimeseriesTools/base/operators.md",
+        "Saving and loading" => "TimeseriesTools/base/io.md",
+        "TimeseriesBase changelog" => "TimeseriesTools/base/changelog.md",
     ],
     "Analysis" => [
         "Spectra and spectrograms" => "TimeseriesTools/analysis/spectra.md",
         "Filtering and analytic signals" => "TimeseriesTools/analysis/filtering.md",
-        "Data wrangling: imputation, interpolation, and resampling" => "TimeseriesTools/analysis/interpolation.md",
+        "Resampling and missing data" => "TimeseriesTools/analysis/interpolation.md",
         "Spike trains" => "TimeseriesTools/analysis/spiketrains.md",
         "Surrogates" => "TimeseriesTools/analysis/surrogates.md",
         "Peaks and spectral fitting" => "TimeseriesTools/analysis/peaks.md",
         "Statistics" => "TimeseriesTools/analysis/stats.md",
         "Feature extraction" => "TimeseriesTools/analysis/features.md",
     ],
-    "Extensions reference" => "TimeseriesTools/extensions.md",
+    "Extensions" => "TimeseriesTools/extensions.md",
     "Changelog" => "TimeseriesTools/changelog.md",
 ]
 
@@ -148,9 +150,9 @@ normalization = [
 moremaps = [
     "Introduction" => "MoreMaps/index.md",
     "Backends" => "MoreMaps/backends.md",
-    "Progress" => "MoreMaps/progress.md",
-    "Leaves" => "MoreMaps/leaf.md",
-    "Expansion" => "MoreMaps/expansion.md",
+    "Progress and monitoring" => "MoreMaps/progress.md",
+    "Nested arrays" => "MoreMaps/leaf.md",
+    "Combinations of inputs" => "MoreMaps/expansion.md",
     "Extending MoreMaps" => "MoreMaps/interface.md",
     "Reference" => "MoreMaps/reference.md",
     "Changelog" => "MoreMaps/changelog.md",

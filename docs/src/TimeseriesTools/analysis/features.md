@@ -186,8 +186,15 @@ size(both), count(isnan, both[:dfa_longscale_fit])
 
 ## PyHCTSA
 
-The first time you load `PyHCTSA` 0.2.0, the package installs its own Python with about 870 MB of
-packages. To compute only a few features, select them by name.
+Install `PyHCTSA` separately. On first load, version 0.2.0 also installs its own Python with about
+870 MB of packages.
+
+```julia
+using Pkg
+Pkg.add("PyHCTSA")
+```
+
+To compute only a few features, select them by name.
 
 ```julia
 using PyHCTSA

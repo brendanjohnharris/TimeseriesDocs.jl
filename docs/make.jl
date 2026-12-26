@@ -131,6 +131,7 @@ timeseriestools = [
         "Peaks and spectral fitting" => "TimeseriesTools/analysis/peaks.md",
         "Statistics" => "TimeseriesTools/analysis/stats.md",
         "Feature extraction" => "TimeseriesTools/analysis/features.md",
+        "Building feature sets" => "TimeseriesTools/analysis/featuresets.md",
     ],
     "Extensions" => "TimeseriesTools/extensions.md",
     "Changelog" => "TimeseriesTools/changelog.md",

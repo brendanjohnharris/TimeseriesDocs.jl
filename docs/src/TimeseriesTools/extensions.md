@@ -56,9 +56,13 @@ loaded, and works afterwards. The only exceptions are [names exported twice](#Na
 
 ### TimeseriesFeatures
 
+[Building feature sets](analysis/featuresets.md#Built-in-features) lists what each feature measures.
+`TimeseriesTools` already loads `StatsBase`.
+
 | Load | Adds |
 |:---|:---|
 | `using TimeseriesTools` | `TimeseriesTools.timescale`, the lag at which the [autocorrelation](analysis/stats.md#Autocorrelation) first crosses zero |
+| `using StatsBase` | `AC`, `Partial_AC`, `firstcrossingacf`, `RAD`, `CR_RAD`, and `CR_RAD_raw` |
 | `using DSP` | The feature `BandPower`, and the features of the analytic signal, such as `Analytic_Amplitude` |
 | `using Associations` | The feature `MI_Kraskov_NN_20`, a mutual information |
 

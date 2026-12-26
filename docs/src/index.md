@@ -71,6 +71,8 @@ features:
   change its sampling rate, and fill gaps.
 - **[Feature extraction and classification](TimeseriesTools/analysis/features.md)**: describe each series by a few
   numbers, and classify time series by these numbers. The features come from separate packages, such as `Catch22.jl`.
+- **[Building feature sets](TimeseriesTools/analysis/featuresets.md)**: combine features of your own with those of
+  other packages, and compare pairs of channels.
 - **[Spike trains](TimeseriesTools/analysis/spiketrains.md)**: analyze event times, such as the spikes of a neuron.
 - **[Surrogate data](TimeseriesTools/analysis/surrogates.md)**: make randomized copies of a series, with the separate
   package `TimeseriesToolsSurrogates.jl`.

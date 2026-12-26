@@ -28,7 +28,7 @@ separate: install and load them yourself.
 | [Time series](base/timeseries.md), [spectrum arrays](base/spectra.md), [sampling, windows, and derivatives](base/utils.md), and [files](base/io.md) | [`TimeseriesBase`](https://github.com/brendanjohnharris/TimeseriesBase.jl) | yes |
 | [Spectra](analysis/spectra.md), [spectral fits](analysis/peaks.md), and [spike trains](analysis/spiketrains.md) | `TimeseriesTools` | yes |
 | [Normalization](../Normalization/index.md) | [`Normalization`](https://github.com/brendanjohnharris/Normalization.jl) | yes |
-| [Features](analysis/features.md) that describe a series by a short vector, for example for classification | `Catch22`, `TimeseriesFeatures`, and others | no |
+| [Features](analysis/features.md) that describe a series by a short vector, for example for classification | `Catch22`, `CatchaMouse16`, `PyHCTSA`, and `TimeseriesFeatures` | no |
 | [Surrogate data](analysis/surrogates.md): randomized copies of spike trains, multivariate series, and N-dimensional arrays | `TimeseriesToolsSurrogates` | no |
 | [Plots](../TimeseriesMakie/index.md) of series, spectra, spike rasters, and trajectories | `TimeseriesMakie` | no |
 
@@ -41,5 +41,6 @@ point processes, and the bootstrap: see [Extensions](extensions.md).
 - [Tutorial](tutorial.md): make a time series, compute its spectrum, resample it, filter it, and plot the
   results.
 - [Time series](base/timeseries.md): make a series from your own values and times.
+- [Feature extraction](analysis/features.md): describe series by a few numbers, and classify them.
 - [TimeseriesMakie](../TimeseriesMakie/index.md): plot time series, spectra, spike rasters, and
   trajectories.

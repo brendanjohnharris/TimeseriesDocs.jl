@@ -52,7 +52,12 @@ fig
 - Time points outside the series are extrapolated, which is rarely accurate.
 - The default curve is an Akima spline. To use another, add its type from `DataInterpolations`:
   `resample(x, 0.1, LinearInterpolation)`. `ConstantInterpolation`, `QuadraticSpline`, and
-  `CubicSpline` work too, but the B-spline and Hermite types do not.
+  `CubicSpline` work too.
+- For a B-spline, pass the degree and the rule for placing the knots, the points where the pieces join.
+  With `DataInterpolations` 10, use `resample(x, 0.1, BSplineInterpolation, 3, :Average)`.
+- `interpolate`, `resample`, `upsample`, and `impute` also accept a function of the values and times,
+  such as `PCHIPInterpolation`. For a cubic Hermite spline, supply the slope at each sample in `du`
+  and pass `(u, t; kwargs...) -> CubicHermiteSpline(du, u, t; kwargs...)` to `resample`.
 - `DSP` exports another `resample`. With both packages loaded, write `TimeseriesTools.resample`
   (see [Names exported twice](../extensions.md#Names-exported-twice)).
 

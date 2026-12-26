@@ -94,6 +94,8 @@ Units are optional. If your series has units:
   recordings from a `.csv` file.
 - [Feature extraction](TimeseriesTools/analysis/features.md): turn a set of time series into a table of
   features, and classify the series.
+- [Building feature sets](TimeseriesTools/analysis/featuresets.md): choose features by name or keyword,
+  and add your own.
 - [Time series](TimeseriesTools/base/timeseries.md): the types of time series, which decide how the
   analysis functions treat a series.
 - [Recipes](TimeseriesMakie/recipes.md): every plot of `TimeseriesMakie`, with an example.

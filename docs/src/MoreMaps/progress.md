@@ -39,6 +39,8 @@ Each message gives the number of elements done, the elapsed time, and the estima
 
 - If a logger needs a package, load the package with `using`. Otherwise, calling the logger, as in
   `TermLogger()`, throws a `MethodError`.
+- Give concurrent maps, such as those inside an [`Asyncmap`](backends.md#Asyncmap), separate loggers
+  to avoid hangs and separate work buffers to avoid wrong results.
 - If you use the backend [`Polyestered()`](backends.md#Polyestered), only `Monitor()` and `NoProgress()`
   are accepted. Every other logger yields when it reports, that is, pauses to let other tasks run, which
   `Polyester` does not allow.
@@ -124,8 +126,8 @@ map(g, QualityLogger(), repeat(0:10, 6))
 nothing # hide
 ```
 
-- The default score applies to real numbers, and to arrays and tuples of real numbers. Anything else, such as a
-  complex number, scores 1.
+- The default score applies to all numbers, including complex numbers and quantities with units.
+  Arrays and tuples get the mean score of their elements. Other results score 1.
 - To set your own score, pass `quality = f`, where `f(y)` takes a result `y` and returns a `Bool` or a
   number from 0 to 1.
 

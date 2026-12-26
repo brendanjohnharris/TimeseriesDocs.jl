@@ -121,6 +121,8 @@ with a `Union`, as here. Then assert the concrete type wherever you use a field,
 A subtype of `MoreMaps.ChannelProgress` can use:
 
 - `MoreMaps._open_channel!(P, T)`, which opens the channel for events of type `T`
+- `MoreMaps._report!(P, event)`, which sends an event and lets the consumer run if both tasks share
+  a thread
 - `MoreMaps._close_consumer!(P, sentinel)`, which sends the last event, `sentinel`, and waits for the
   consumer to finish
 - a method of `Serialization.serialize` that replaces the consumer by `nothing`, so that the logger can be

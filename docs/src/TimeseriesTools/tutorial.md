@@ -122,4 +122,5 @@ joins segments at matching phases.
   derivatives, and circular statistics.
 - [Spike trains](analysis/spiketrains.md): types for event times, spectra of spikes, and
   [`stoic`](@ref), which compares two spike trains.
+- [Feature extraction](analysis/features.md): describe series by a few numbers, and classify them.
 - [Extensions](extensions.md): which package to load for which function.

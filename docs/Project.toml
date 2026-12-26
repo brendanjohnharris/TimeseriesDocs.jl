@@ -3,6 +3,7 @@ Autocorrelations = "b9118d5e-f165-4cbd-b2ae-b030566b7b26"
 Bootstrap = "e28b5b4c-05e8-5b66-bc03-6f0c0a0a06e0"
 CairoMakie = "13f3f980-e62b-5c42-98c6-ff1f3baf88f0"
 Catch22 = "acdeb78f-3d39-4310-8fdf-6d75c17c6d5a"
+CatchaMouse16 = "d380ff4f-f00a-4d7d-8e8f-cf8a6193eec9"
 ContinuousWavelets = "96eb917e-2868-4417-9cb6-27e7ff17528f"
 DSP = "717857b8-e6f2-59f4-9121-6e50c889abd2"
 Dagger = "d58978e5-989f-55fb-8d15-ea34adc7bf54"
@@ -39,6 +40,7 @@ YAML = "ddb6d928-2868-570f-bddf-ab3f9cf99eb6"
 
 [sources]
 Catch22 = {rev = "main", url = "https://github.com/brendanjohnharris/Catch22.jl"}
+CatchaMouse16 = {rev = "main", url = "https://github.com/brendanjohnharris/CatchaMouse16.jl"}
 MoreMaps = {rev = "main", url = "https://github.com/brendanjohnharris/MoreMaps.jl"}
 Normalization = {rev = "main", url = "https://github.com/brendanjohnharris/Normalization.jl"}
 TimeseriesBase = {rev = "main", url = "https://github.com/brendanjohnharris/TimeseriesBase.jl"}

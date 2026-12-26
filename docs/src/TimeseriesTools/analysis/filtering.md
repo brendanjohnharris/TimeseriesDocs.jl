@@ -91,9 +91,9 @@ ends of the series, where the phase is unreliable.
   alternative to `analyticphase`. With the package loaded, the function accepts regular series and treats
   each variable separately.
 
-[`isoamplitude`](@ref) removes the changes in amplitude and keeps only the phase. It returns the sine of the
-analytic phase, which oscillates between -1 and 1, a quarter of a cycle behind the input. For the original
-timing, take the cosine instead: `cos.(analyticphase(xb))`.
+[`isoamplitude`](@ref) removes changes in amplitude and keeps the oscillation in phase with the input.
+The result is the cosine of the analytic phase, with a value of 0 wherever the input is 0.
+For the sine, use `sin.(analyticphase(xb))`.
 
 ## Stitching segments
 

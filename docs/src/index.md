@@ -90,7 +90,8 @@ using TimeseriesTools, TimeseriesMakie, TimeseriesToolsSurrogates, Normalization
 using CairoMakie, Foresight, Unitful, Random, Statistics
 using DSP, DataInterpolations, Distributions, ContinuousWavelets, Optim, Autocorrelations
 import TimeseriesMakie: kinetic, kinetic!, trajectory, trajectory!
-Makie.set_theme!(Foresight.foresight(); linecap = :butt)   # round ends would show as dots in a trail
+Makie.set_theme!(Foresight.foresight(); linecap = :butt,   # round ends would show as dots in a trail
+    Kinetic = (; basewidth = 1.5))                         # the line widths of the Makie default theme
 Random.seed!(1)
 ```
 

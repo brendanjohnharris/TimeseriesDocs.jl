@@ -39,15 +39,14 @@ xb = bandpass(x, [8, 12])                    # keep 8 to 12 Hz
 
 - The sampling rate is read from the time axis of a regular series, one with equally spaced time points. Give
   the frequencies in the inverse of the time unit: in Hz for a series in seconds.
-- If the time axis has units, give the band in the inverse of that unit: `bandpass(x, [8u"Hz", 12u"Hz"])` for
-  a series in seconds. Another unit can give a wrong band without an error, since only the numbers are used:
-  `0.008u"kHz"` is read as 0.008 Hz.
+- If the time axis has units, give the frequencies a unit too, as in `bandpass(x, [8u"Hz", 12u"Hz"])`. The
+  filters convert other units, such as `kHz`.
 - The band can be a vector of two elements, a tuple, or an interval, such as `8 .. 12`.
 - Each variable of a multivariate series is filtered separately.
 - For a plain array, pass the sampling rate as the second argument: `bandpass(v, 1000, [8, 12])`.
-- The filters do not shift the series in time (they are *zero-phase*), since `filtfilt` applies a Butterworth
-  filter of order 4 forward and then backward. To change the filter, give the band as a vector and pass
-  `designmethod`: `bandpass(x, [8, 12]; designmethod = DSP.Butterworth(2))`.
+- The filters do not shift the series in time (they are *zero-phase*), since `filtfilt` applies the filter
+  `DSP.Butterworth(4)` forward and then backward. To change the filter, pass `designmethod`:
+  `bandpass(x, [8, 12]; designmethod = DSP.Butterworth(2))`.
 - Without a band, `bandpass(x)` returns `x` unchanged, so that a pipeline with an optional filter stays valid.
   The same is true of `highpass(x)` and `lowpass(x)`. Only these forms work without `DSP`.
 
@@ -92,7 +91,7 @@ ends of the series, where the phase is unreliable.
   each variable separately.
 
 [`isoamplitude`](@ref) removes changes in amplitude and keeps the oscillation in phase with the input.
-The result is the cosine of the analytic phase, with a value of 0 wherever the input is 0.
+The result is the cosine of the analytic phase, which is unreliable where the amplitude is close to zero.
 For the sine, use `sin.(analyticphase(xb))`.
 
 ## Stitching segments
@@ -115,8 +114,8 @@ drops the unreliable ends of each segment.
 - `tol` is the largest difference between two phases that still match, in radians.
 - The band is only used to compute the phases, from a filtered copy. The raw segments are joined. Give the band
   as a vector or a tuple, not as an interval. Without a band, the phases come from the raw segments.
-- If the phase of a segment never matches, the segment is left out, with a warning. The next segment is still
-  matched to the one left out, so check the join after such a gap.
+- If the phase of a segment never matches, the segment is left out, with a warning. The next segment is
+  matched to the last one that was kept.
 
 ## Reference
 

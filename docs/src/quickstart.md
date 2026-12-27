@@ -65,7 +65,7 @@ lowest frequency to resolve, here 0.1 Hz. `plotspectrum`, from `TimeseriesMakie`
 and reads the labels from the units:
 
 ```@example quickstart
-S = powerspectrum(x, 0.1)
+S = powerspectrum(x, 0.1u"Hz")
 plotspectrum(S)
 ```
 
@@ -80,8 +80,8 @@ freqs(S)[1:3], unit(eltype(S))      # s V² is the same unit as V²/Hz
 Units are optional. If your series has units:
 
 - The units carry over to filtered and resampled series, to spectra, and to line plots.
-- Give frequencies, time points, and sampling periods in the units of the series, since not every
-  function converts other units.
+- Give frequencies, time points, and sampling periods a unit too. Any unit of the same kind
+  works, such as `4u"ms"` for a series in seconds.
 - Some functions need plain numbers, which `ustripall(x)` returns. Examples are [`logsample`](@ref),
   [MAPPLE fits](TimeseriesTools/analysis/peaks.md) of a spectrum,
   [wavelet spectrograms](TimeseriesTools/analysis/spectra.md#Wavelet-spectrograms), and

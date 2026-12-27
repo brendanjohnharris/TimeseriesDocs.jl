@@ -65,7 +65,8 @@ fig
 ```
 
 - With `TimeseriesTools` loaded, the methods in the table return the same type as their input (`ToolsArray` or
-  `SpikeTrain`), with the same metadata. The methods for arrays also keep the dimensions and units.
+  `SpikeTrain`), with the same metadata and units. The methods for arrays also keep the dimensions. Integers
+  become floating-point numbers.
 - The spectrum of an `NDAAFT` surrogate is within a few percent of the original if the values are close to
   Gaussian. If they are strongly skewed or *heavy-tailed*, with rare but extreme values, the spectrum can be
   30 to 40% off. Use `NDIAAFT` in that case.
@@ -176,8 +177,8 @@ pvalue(test; tail = :right)
 
 Again, no surrogate reaches the value for the data, so the approximate timing alone does not explain the synchrony.
 
-Both methods need spike times that are floating-point numbers without units. Remove units with `ustripall(st)`,
-and convert whole numbers with `spiketrain(float.(spiketimes(st)))`.
+The surrogates keep the units of the spike times. Give `Δt` and `σ` as plain numbers in the same unit, such as
+`RandomJitter(; Δt = 2, σ = 5)` for spike times in milliseconds.
 
 ## Methods for plain vectors
 

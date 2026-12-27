@@ -26,9 +26,9 @@ holds only the spike times, so every value is `true`.
 - `spiketimes` returns the times of the spikes.
 - A [`MultivariateSpikeTrain`](@ref) is a `Bool` matrix over time and neuron.
 - A binned train has a `Bool` for every time step, not only for the spikes, and so does each column of a
-  `MultivariateSpikeTrain`. The functions below also accept this form, except `TimeseriesTools.convolve`. To
-  convert a binned train, write `spiketrain(spiketimes(x))`.
-- To plot spike trains, pass their spike times to `spikeraster` (see
+  `MultivariateSpikeTrain`. The functions below also accept this form, and count only the `true` values as
+  spikes.
+- To plot spike trains, pass a vector of trains to `spikeraster` (see
   [Recipes](../../TimeseriesMakie/recipes.md#Spike-raster)).
 
 ## Simulated spike trains
@@ -110,21 +110,23 @@ fig
 The gamma process is more regular than the Poisson process, so its power at low frequency is only half of its
 power at high frequency.
 
-- With `method = :schild`, start the range above zero, since the value at zero only reflects the number of
-  spikes.
-- With both methods, the last frequency is dropped if the number of frequencies is odd.
+- Start the range above zero, since the large value at zero comes from the mean rate, not from the timing
+  of the spikes.
 - Both methods rescale the power spectrum: its integral over the given range, counting negative
-  frequencies too, is about the mean rate. Compare levels only between spectra over the same range.
+  frequencies too, is about the mean rate. Compare levels only between spectra with the same range and
+  method.
+- If the spike times have units, give the frequencies a unit too, as in `(0.5:0.5:60)u"Hz"`.
 - `spikefft(fs, st)` returns the complex Fourier transform of the spike times, for example for its phase.
 
 ### Default method
 
-Without `method`, the spectrum is the Fourier transform of the autocorrelation of the train, estimated
-with the kernel of [`stoic`](@ref). Start the range at zero, because only its step and length are used,
-and drop the first value afterwards: `powerspectrum(st, 0:0.5:60)[2:end]`.
+Without `method`, the result is the spectrum of the train after smoothing with a Gaussian of width
+`σ = 0.005` (5 ms). Relative to low frequencies, this smoothing halves the power near 26 Hz, and leaves
+about 3% at 60 Hz.
 
-The kernel is a Gaussian of width `σ = 0.005` (5 ms). This smoothing halves the power near 26 Hz, and
-leaves less than a tenth of the power at 60 Hz.
+For another width, pass a function that measures the overlap of two trains, such as
+`method = stoic(; σ = 0.01)`. Such a method needs a range that starts at zero, so drop the first value
+afterwards: `powerspectrum(st, 0:0.5:60; method = stoic(; σ = 0.01))[2:end]`.
 
 ## Variability
 
@@ -145,7 +147,9 @@ fig
 ```
 
 - If you give no bin widths, as here, `fano_factor` uses a hundred of them, logarithmically spaced from
-  the mean interval to a tenth of the recording. The result is a series over bin width.
+  the mean interval to a tenth of the time from the first to the last spike. The result is a series over
+  bin width.
+- `fano_factor` needs spike times without units, which `ustripall(st)` returns.
 - The widest bins leave only ten counts for the variance, so the right end of each curve is noisy.
 
 ## Pairwise similarity
@@ -181,12 +185,12 @@ stoic(st, jittered; σ = 0.01), stoic(st, independent; σ = 0.01)
 ### Distances between spikes
 
 [`closeneighbours`](@ref) returns the distances that underlie these measures, as a sparse matrix with one
-entry for every pair of spikes within `Δt` of each other. The arguments are the spike times of the two
-trains, not the trains themselves:
+entry for every pair of spikes within `Δt` of each other. The arguments are two spike trains, or two sorted
+vectors of spike times:
 
 ```@example spike
 using SparseArrays
-D = closeneighbours(spiketimes(st), spiketimes(jittered); Δt = 0.01)
+D = closeneighbours(st, jittered; Δt = 0.01)
 size(D), nnz(D)      # nnz counts the pairs
 ```
 

@@ -46,9 +46,8 @@ fig
 - Each variable of a multivariate series is resampled separately.
 - `resample` and `upsample` drop the name and the metadata of a series. Copy them to the result `y` with
   `rebuild(y; name = name(x), metadata = metadata(x))`.
-- The units of the values are kept. Give new time points and sampling periods in the unit of the time
-  axis, since another unit can give wrong values without an error: for a series in seconds,
-  `[5100.0]u"ms"` is read as 5100 s.
+- The units of the values are kept. New time points and sampling periods can have another unit of time:
+  `resample(x, 100u"ms")` works for a series in seconds.
 - Time points outside the series are extrapolated, which is rarely accurate.
 - The default curve is an Akima spline. To use another, add its type from `DataInterpolations`:
   `resample(x, 0.1, LinearInterpolation)`. `ConstantInterpolation`, `QuadraticSpline`, and
@@ -67,6 +66,8 @@ fig
 curve = interpolate(x)
 curve(5.1)
 ```
+
+If the series has units, the curve still takes and returns plain numbers, in the same units.
 
 ## Lower sampling rates
 

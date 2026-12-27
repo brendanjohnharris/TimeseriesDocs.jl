@@ -60,7 +60,7 @@ particular kind:
 | [`AbstractSpectrum`](@ref) | `𝑓` first, then any others |
 | [`UnivariateSpectrum`](@ref) | `𝑓` only |
 | [`MultivariateSpectrum`](@ref) | `𝑓`, and a second one, such as `Var` |
-| [`RegularSpectrum`](@ref) | `𝑓` first, with regularly spaced frequencies |
+| [`RegularSpectrum`](@ref) | `𝑓` first, with frequencies stored as a range |
 | [`AbstractSpectrogram`](@ref) | `𝑡` and `𝑓` first, then any others |
 | [`RegularSpectrogram`](@ref) | `𝑡` and `𝑓` first, with regularly sampled times |
 | [`MultivariateSpectrogram`](@ref) | `𝑡`, `𝑓`, and a third one, such as `Var` |

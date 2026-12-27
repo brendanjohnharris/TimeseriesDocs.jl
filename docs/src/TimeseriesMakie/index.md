@@ -58,6 +58,8 @@ The recipes take these arrays:
 | Series of three variables | `shadows` | the projections of that path |
 | Multivariate series | `traces` | one trace per variable |
 | `Bool` matrix over time and neuron | `spikeraster`, `psth`, `ratemap` | spikes or firing rates over time |
+| Vector of spike trains | `spikeraster` | one row of spikes per train |
+| Spike train | `psth` | firing rate over time |
 | Spectrum | `spectrumplot`, `plotspectrum` | power against frequency |
 
 - The neurons of a `Bool` matrix are numbered from 1, whatever their labels.
@@ -67,26 +69,32 @@ The recipes take these arrays:
 
 These plots accept units:
 
-- `plot`, `lines`, and `kinetic` of a univariate series
+- `plot`, `lines`, `kinetic`, `trail`, and `trajectory` of a univariate series, and `traces` of a
+  multivariate series. All of them except `trajectory` show the units on the axes.
 - [`plotspectrum`](@ref)
-- `spikeraster`, `psth`, and `ratemap` of a labeled matrix. Give the `binwidth` of `psth` in units of
-  time, such as `0.1u"s"`.
+- `spikeraster` of a vector of [spike trains](../TimeseriesTools/analysis/spiketrains.md), and `psth` of a
+  single train
+- `spikeraster`, `psth`, and `ratemap` of a labeled matrix
+
+If you set the `binwidth` of `psth`, give it a unit of time too, such as `0.1u"s"`.
 
 The following plots throw an error:
 
-- `traces`, `trail`, `trajectory`, and `shadows` of a series, if a plotted quantity has units
-- `plot` of a matrix, if only the times have units
-- `plot` and `lines` of a spectrum, and `spectrumplot` of a univariate spectrum, if the frequencies
-  have units
+- `trail`, `trajectory`, and `shadows` of a series of three variables, if the values have units
+- `spikeraster` of vectors of spike times with units. Strip each vector, as in
+  `spikeraster(ustripall.(spikes))`, or pass spike trains, which can have units.
+- `plot` of a matrix, if the times or the labels have units, but not the values
+- `plot` and `lines` of a spectrum, and `spectrumplot` of a univariate spectrum, if the frequencies are in
+  `s^-1`, the unit that `spectrum` uses. Makie cannot draw an axis in `s^-1`, but one in `Hz` works.
 
 For those, strip the units first with `ustripall`:
 
 ```julia
 using TimeseriesTools, Unitful, TimeseriesMakie, CairoMakie
 t = (0.05:0.05:10)u"s"
-x = cumsum(randn(200, 5); dims = 1)       # five random walks
-X = Timeseries(x, t, 1:5)
-traces(ustripall(X); spacing = :close)
+x = cumsum(randn(200, 3); dims = 1)u"m"   # a random walk in space
+X = Timeseries(x, t, [:x, :y, :z])
+trajectory(ustripall(X))
 ```
 
 To write the exponents of units as superscripts, `m²` rather than `m^2`, set an environment variable:

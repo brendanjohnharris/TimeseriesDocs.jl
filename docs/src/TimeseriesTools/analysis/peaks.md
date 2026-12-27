@@ -130,10 +130,10 @@ fig
 
 ### Fitted values
 
-These functions return one value per segment or per peak, either in the units of the spectrum or in
-log-10 units, as in the printed model:
+These functions return one value per segment or per peak, either in the units of the spectrum or as the
+parameter in the printed model:
 
-| Value | In the units of the spectrum | In log-10 units |
+| Value | In the units of the spectrum | As a parameter |
 |:---|:---|:---|
 | Exponent of each segment | [`betas`](@ref) | `betas` |
 | Frequency where each segment ends | [`breakfrequencies`](@ref) | [`breakpoints`](@ref) |
@@ -153,8 +153,9 @@ peakcentres(m)
 
 - The last value of `breakfrequencies` is never a break. The fit holds this value at the top of the
   fitted range, here 204 Hz, to show where the fit ends.
-- `peakbandwidths` returns the full width at half maximum. `peaksigmas` returns the parameter `log_σ` of the
-  model, which is `atanh(σ / f)` for a peak at frequency `f` with standard deviation `σ`.
+- The parameters for frequencies and heights are in log-10 units.
+- `peakbandwidths` returns the full width at half maximum. `peaksigmas` returns the parameter `log_σ`, which is
+  `atanh(σ / f)` for a peak at frequency `f` with standard deviation `σ`.
 
 ### Controlling the fit
 
@@ -199,8 +200,8 @@ fit(MAPPLE, Slog; refine = (; fix))
 ```
 
 - [`freelabels`](@ref) lists the labels: `freelabels(m, Slog)`.
-- Frequencies and amplitudes are in log-10 units: `"components[1].log_f_stop" => log10(30)` holds the
-  first break at 30 Hz, in a model with at least two segments.
+- Frequencies and amplitudes are in log-10 units: `"components[1].log_f_stop" => log10(30)` holds a
+  break at 30 Hz, in a model with at least two segments.
 - The width of a peak is `atanh(σ / f)`, as [above](#Fitted-values): `"peaks[1].log_σ" => atanh(1 / 10)`
   holds a standard deviation of 1 Hz for a peak at 10 Hz.
 - A held parameter is left out of the optimization, rather than limited to a narrow interval, and does

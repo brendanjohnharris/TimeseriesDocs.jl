@@ -85,7 +85,8 @@ The following plots throw an error:
   `spikeraster(ustripall.(spikes))`, or pass spike trains, which can have units.
 - `plot` of a matrix, if the times or the labels have units, but not the values
 - `plot` and `lines` of a spectrum, and `spectrumplot` of a univariate spectrum, if the frequencies are in
-  `s^-1`, the unit that `spectrum` uses. Makie cannot draw an axis in `s^-1`, but one in `Hz` works.
+  `s^-1` or `ms^-1`, the units that `spectrum` uses. By default, Makie cannot draw an axis in these units, but
+  one in `Hz` or `kHz` works.
 
 For those, strip the units first with `ustripall`:
 

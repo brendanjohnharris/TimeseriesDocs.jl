@@ -31,8 +31,8 @@ map(tuple, C, x, y)
 The inputs are expanded to these combinations before the map starts, hence the name of the keyword. The
 result has one row per element of `x` and one column per element of `y`.
 
-!!! warning "Expand arrays, not tuples"
-    With tuples or named tuples, the result is cut to the length of the first input: `map(+, Chart(Iterators.product), (1, 2), (3, 4))` returns `(4, 5)`, two of the four sums. Write the inputs as arrays, or `collect` them first.
+The inputs can also be tuples or named tuples. The result is still an array, with one entry per combination.
+Versions 0.3.0 to 0.4.1 of `MoreMaps` cut the result to the length of the first input, without an error.
 
 ## Parameter sweeps
 
@@ -97,8 +97,8 @@ map((a, b, c) -> a + b + c, C, x, y, z)
 ## Other combinations
 
 To choose the combinations yourself, pass your own function as the expansion. The function receives all
-inputs, and returns an iterator of tuples, each with one element per input. This expansion pairs the inputs
-with `zip`:
+inputs, and returns an iterator of tuples. Each tuple holds the arguments for one call. This expansion pairs
+the inputs with `zip`:
 
 ```@example MoreMaps
 zip_expansion(inputs...) = zip(inputs...)
@@ -110,30 +110,34 @@ C = Chart(zip_expansion)
 map(tuple, C, x, y)
 ```
 
-The iterator is traversed once per input. If your iterator can be used only once, let the function return
-`collect(iterator)`.
+A call can have more or fewer arguments than there are inputs. Here, one input gives all pairs of its
+elements:
+
+```@example MoreMaps
+all_pairs(x) = Iterators.product(x, x)
+map(+, Chart(all_pairs), [1, 2])
+```
 
 ## Nested arrays
 
-An expansion combines the elements of the outer arrays. Here, the function receives two inner vectors at a
-time:
+By default, an expansion combines the elements of the outer arrays. Here, the function receives two inner
+vectors at a time:
 
 ```@example MoreMaps
 x = [[1, 2], [3, 4]]
 y = [[5, 6], [7, 8]]
 
-C = Chart(leaf = MoreMaps.All, expansion = Iterators.product)
-map((a, b) -> length(a) + length(b), C, x, y)
-```
-
-You can also set the [leaf type](leaf.md), which decides what your function receives from a nested array.
-With an expansion, the leaf type must be the type of the elements of the outer arrays, here `Vector{Int}`:
-
-```@example MoreMaps
-C = Chart(leaf = Vector{Int}, expansion = Iterators.product)
+C = Chart(expansion = Iterators.product)
 map((a, b) -> a .+ b, C, x, y)
 ```
 
-- If the inputs hold arrays of different types, such as `Vector{Int}` and `Vector{Float64}`, keep the default
-  leaf type. Any other setting throws a `StackOverflowError`.
-- Do not use `leaf = Union{}` with an expansion of nested arrays: the result can be wrong, without an error.
+To go further down, set the [leaf type](leaf.md), which decides what your function receives from a nested
+array. The inputs are then combined at each level. With `leaf = Union{}`, the function receives two numbers
+at a time:
+
+```@example MoreMaps
+C = Chart(leaf = Union{}, expansion = Iterators.product)
+map(+, C, x, y)
+```
+
+The result has one entry per pair of inner vectors. Each entry is a matrix with all sums of their numbers.

@@ -40,11 +40,14 @@ lookup(pks, 𝑓), widths
 The peak lies at 9.6 Hz rather than 10 Hz, since the frequency of the rhythm wanders by ±0.5 Hz.
 
 - The second argument is a window: a peak must be the largest value within that many samples on
-  either side.
+  either side. If several values are equally large, the first one counts.
 - `N` keeps the `N` most prominent peaks.
 - The values, prominences, and widths are indexed by the position of each peak, here its frequency.
 - `maskpeaks` takes the same arguments, and labels every sample with the index of the peak it belongs to.
-- Both functions also accept a matrix. `dims` is the number of the axis to search, 1 by default.
+- Both functions also accept a multivariate series or spectrum. `dims` is the axis to search, as a number or
+  a dimension such as `𝑡`. The default is 1.
+- A gap (`NaN` or `missing`) hides the neighboring peaks. With `strict = false`, both functions skip the
+  gaps instead.
 - Both functions use [`Peaks.jl`](https://github.com/halleysfifthinc/Peaks.jl).
 
 ## Fitting a spectrum with MAPPLE
@@ -127,10 +130,10 @@ fig
 
 ### Fitted values
 
-These functions return one value per segment or per peak, either in the units of the spectrum or in
-log-10 units, as in the printed model:
+These functions return one value per segment or per peak, either in the units of the spectrum or as the
+parameter in the printed model:
 
-| Value | In the units of the spectrum | In log-10 units |
+| Value | In the units of the spectrum | As a parameter |
 |:---|:---|:---|
 | Exponent of each segment | [`betas`](@ref) | `betas` |
 | Frequency where each segment ends | [`breakfrequencies`](@ref) | [`breakpoints`](@ref) |
@@ -150,8 +153,9 @@ peakcentres(m)
 
 - The last value of `breakfrequencies` is never a break. The fit holds this value at the top of the
   fitted range, here 204 Hz, to show where the fit ends.
-- `peakbandwidths` returns the full width at half maximum, and `peaksigmas` the parameter `log_σ` of the model,
-  which is not the logarithm of that width.
+- The parameters for frequencies and heights are in log-10 units.
+- `peakbandwidths` returns the full width at half maximum. `peaksigmas` returns the parameter `log_σ`, which is
+  `atanh(σ / f)` for a peak at frequency `f` with standard deviation `σ`.
 
 ### Controlling the fit
 
@@ -164,7 +168,7 @@ keywords control them:
 | `components` | `fit` | Number of segments, if you want to set it |
 | `peaks` | `fit` | Number of peaks to keep, the strongest first |
 | `peak_threshold` | `fit` | How far a peak must stand out from the noise |
-| `window` | `fit` | Samples on either side that a peak must exceed |
+| `window` | `fit` | Samples on either side to compare a peak with |
 | `w` | `fit`, `fit!` | `true` weights the samples by their spacing |
 | `fix` | `fit!` | Parameters to hold at given values |
 | `multistart` | `fit!` | Number of extra fits from random starting values |
@@ -196,8 +200,10 @@ fit(MAPPLE, Slog; refine = (; fix))
 ```
 
 - [`freelabels`](@ref) lists the labels: `freelabels(m, Slog)`.
-- Frequencies, widths, and amplitudes are in log-10 units: `"components[1].log_f_stop" => log10(30)`
-  holds the first break at 30 Hz.
+- Frequencies and amplitudes are in log-10 units: `"components[1].log_f_stop" => log10(30)` holds a
+  break at 30 Hz, in a model with at least two segments.
+- The width of a peak is `atanh(σ / f)`, as [above](#Fitted-values): `"peaks[1].log_σ" => atanh(1 / 10)`
+  holds a standard deviation of 1 Hz for a peak at 10 Hz.
 - A held parameter is left out of the optimization, rather than limited to a narrow interval, and does
   not count as a parameter in the BIC.
 - If a label does not exist for some numbers of segments, `fit` skips the label there, so one `fix` can

@@ -55,6 +55,9 @@ using TimeseriesFeatures
 TimeseriesTools.timescale(y)      # a quarter of the 1 s period
 ```
 
+The result is `NaN` if the autocorrelation never crosses zero. If the autocorrelation is already negative at a
+lag of one sample, the result is the lag at which it rises back to zero.
+
 All three functions need values without units. For a series with units, pass `ustripall(y)`.
 
 ## Bootstrap confidence intervals
@@ -85,7 +88,8 @@ fig
 ```
 
 - [`bootstrapaverage`](@ref) does the same for any other average, given as its first argument.
-- At least five values are needed. With fewer, the average and both limits are `NaN`, without a warning.
+- The functions skip `missing`, `NaN`, and infinite values. If fewer than five values are left, the average
+  and both limits are `NaN`, without a warning.
 - The values are resampled as if they were independent, which suits trials or subjects. For the time points of
   a single series whose neighboring samples are similar, the interval is too narrow.
 

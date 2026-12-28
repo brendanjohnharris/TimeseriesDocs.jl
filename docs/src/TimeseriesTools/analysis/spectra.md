@@ -52,10 +52,9 @@ freqs(S)[2] - freqs(S)[1]      # equal to f_min
 - A lower `f_min` means longer segments and a finer spacing, but fewer segments to average.
 - Each segment has `samplingrate(x) / f_min` samples, rounded up to an even number, so the spacing can be
   slightly finer than `f_min`.
-- By default, `f_min` is `samplingrate(x) / min(length(x) ÷ 4, 1000)`: a segment has 1000 samples, or a
-  quarter of the series if that is shorter.
-- `f_min = 0` uses the whole series as one segment.
-- A positive `f_min` below `samplingrate(x) / length(x)` throws a `DomainError`.
+- By default, a segment has 1000 samples, or a quarter of the series if that is shorter.
+- `f_min = 0` uses the whole series as one segment, or all samples but the last if their number is odd.
+- A positive `f_min` throws an error if the segments would be longer than the series.
 - For a series with units, give `f_min` a unit too: `0.1u"Hz"` suits times in seconds and in milliseconds.
   A plain number is read in the inverse of the time unit, so with times in milliseconds, `0.1` means 0.1 per
   millisecond.
@@ -68,8 +67,8 @@ The units of the series carry through: values in `V` and times in `s` give a pow
   the series. Its values are therefore power per unit of frequency, rather than energy.
 - The spectrum is one-sided, which means that it leaves out the negative frequencies. The values are not
   doubled to account for the missing half.
-- For a series with zero mean, the integral of the power spectrum is therefore half the mean square of the
-  series.
+- The integral of the power spectrum is therefore about half the mean square of the series. In a sum over
+  the frequencies, count the value at zero only half.
 - For long recordings of steady noise, the values are about half of those from `DSP.welch_pgram`. For other
   series, the ratio can differ, since the spectrum is rescaled to the energy of the whole series.
 

@@ -110,12 +110,9 @@ C = Chart(leaf = Vector{Int})
 map(+, C, x, y)
 ```
 
-If the inputs hold different types, set a leaf type that covers them all, such as `Vector{<:Real}`. The
-result can then be a `Vector{Any}`, which you narrow with `identity.(result)`.
-
-The type of the output is inferred as if every input held the leaf type and no other. With
-`leaf = Vector{Int}` and a `y` that holds `Vector{Float64}`s, `map` therefore throws an `InexactError`, or
-converts the sums to `Int` if they are whole numbers.
+The leaf type has to match only the first input. The leaves of the others keep their own type: if `y` holds
+`Vector{Float64}`s, the sums are `Vector{Float64}`s too. Before version 0.4.2, `map` threw an `InexactError`
+here, or converted the sums to `Int` if they were whole numbers.
 
 ## Type stability
 
@@ -130,7 +127,7 @@ C = Chart(leaf = Float64)
 @inferred map(sqrt ∘ abs, C, x)
 ```
 
-`Union{}` works at any depth, but the call may not be type stable:
+`Union{}` works at any depth. For nested arrays, such a call is type stable on Julia 1.12 or newer:
 
 ```@example MoreMaps
 x = [[1.0, 2.0], [3.0, 4.0]]
@@ -138,4 +135,4 @@ C = Chart(leaf = Union{})
 map(x -> x^2, C, x)
 ```
 
-If speed matters, set a concrete type instead, here `leaf = Float64`.
+On older versions of Julia, set a concrete type instead if speed matters, here `leaf = Float64`.

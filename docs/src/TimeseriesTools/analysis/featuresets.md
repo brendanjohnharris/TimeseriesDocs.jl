@@ -191,6 +191,8 @@ bands = BandPower([8, 10, 12]; fs = samplingrate(X))
 - With the default `fs = 1`, `BandPower` reads the edges in cycles per sample.
 - `Identity`, `Analytic_Signal`, `Analytic_Amplitude`, and `Analytic_Phase` return series.
   Use any of these as the first step of a `SuperFeature` to get one number per channel.
+- Called directly on a matrix, these four features keep only the first sample of each channel. Call them on
+  one channel at a time.
 - `CR_RAD` estimates how far a system is from a critical point, at which its dynamics change abruptly. The
   estimate is insensitive to uncertainty in the noise strength. `CR_RAD` uses a delay of one sample.
   For another delay `τ`, use the function `RAD(x, τ)`.

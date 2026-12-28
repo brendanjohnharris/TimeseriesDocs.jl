@@ -75,7 +75,7 @@ length(w)
 ```
 
 - Both functions return a vector of shorter series, each labeled with the time at the center of its window.
-- The input can be a vector or a matrix, that is, a series with one variable or several.
+- The windows keep all other dimensions of the series, such as variables and trials.
 - If the last window is shorter than the others, it is dropped. To keep a short last window, pass
   `discard = false`.
 
@@ -136,8 +136,8 @@ the sampling period:
 | Previous and current | [`leftderiv`](@ref) | [`leftdiff`](@ref) |
 | Current and next | [`rightderiv`](@ref) | [`rightdiff`](@ref) |
 
-- The result has the same number type as the series. Convert integers and ranges first, as in
-  `centralderiv(float.(x))`.
+- `centralderiv` and `centraldiff` also accept integers and ranges. For the other functions, convert these
+  first, as in `leftderiv(float.(x))`.
 - For angles, pass `grad = phasegrad`: the keyword `grad` replaces the subtraction by another function of two
   values, and [`phasegrad`](@ref) is the difference between two angles.
 - Each function also has a form that overwrites the series, with a `!` at the end of its name, such as

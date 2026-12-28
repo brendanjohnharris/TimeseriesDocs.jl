@@ -22,6 +22,8 @@ timeunit(x), unit(x), dimunit(x, 𝑡), samplingrate(x)
 - [`timeunit`](@ref) returns the unit of the time axis.
 - [`unit`](@ref) returns the unit of the values, or `NoUnits` if the values have none.
 - [`dimunit`](@ref) returns the unit of any dimension with numeric labels, here of `𝑡`.
+- Give sampling periods and frequencies a unit too. Any unit of the same kind works, as in
+  `powerspectrum(x, 0.005u"kHz")`.
 - Give units to both the times and the values. With units on the values only, the spectrum of a filtered series
   throws a `DimensionError`.
 

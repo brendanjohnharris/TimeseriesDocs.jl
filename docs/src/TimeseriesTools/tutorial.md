@@ -81,7 +81,7 @@ here one every 4 ms. Both evaluate a smooth curve through the samples, and need 
 using DataInterpolations
 
 y_dense = upsample(x, 4)                   # 4 times the sampling rate
-y_grid = resample(x, 0.004u"s")            # one sample every 4 ms
+y_grid = resample(x, 4u"ms")               # one sample every 4 ms
 samplingrate(y_dense), samplingrate(y_grid)
 ```
 

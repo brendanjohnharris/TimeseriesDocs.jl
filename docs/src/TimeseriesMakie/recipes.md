@@ -22,24 +22,20 @@ Makie.set_theme!(Foresight.foresight(); linecap = :butt,   # round ends would sh
 
 # Recipes
 
-This page has an example of every recipe, followed by the settings that you are most likely to change.
-To choose a recipe, see the [table of recipes](index.md#Recipes). The examples use these packages:
+The [recipes](index.md#Recipes) use the same syntax as Makie. For example, `trajectory(x, y)`
+creates a figure, while `trajectory!(ax, x, y)` draws on an existing axis.
 
 ```julia
 using TimeseriesMakie, CairoMakie, TimeseriesTools, Random
 ```
 
-Every recipe has two forms: `trajectory(x, y)` makes a new figure, and `trajectory!(ax, x, y)` draws
-into the axis `ax`. The figures use the [Foresight](https://github.com/brendanjohnharris/Foresight.jl)
-theme, so their colors differ from the Makie defaults.
+The figures use the [Foresight](https://github.com/brendanjohnharris/Foresight.jl) theme.
 
 ## Trajectory
 
-`trajectory` draws a path in two or three dimensions, and can color it by speed or by time. Use it to
-see how two or three variables change together, such as the position of an animal or the state of a
-model.
-
-This example draws a spiral that runs from the rim to the center:
+`color = :speed` uses the distance between consecutive points, without dividing by
+the sampling interval. For equally spaced samples the distance is proportional to
+speed. `color = :time` uses the sample index even for irregular sampling.
 
 ```@example TimeseriesMakie
 ϕ = reverse(0:0.1:8π)
@@ -64,14 +60,8 @@ hidedecorations!(ax; grid = false)
 f
 ```
 
-Red is low and blue is high, so the spiral is fastest at its rim (top left panel) and ends at its center
-(top right panel).
-
-- `color = :speed`, the default, uses the distance between consecutive points, and does not divide by the
-  time between them.
-- `color = :time` uses the index of each point, not its time stamp.
-- A vector with one number per point colors the path by your own values.
-- A color, such as `:gray`, applies to the whole path.
+The spiral starts at the rim, where consecutive points are farthest apart (blue, upper left),
+and ends at the center (blue, upper right).
 
 ```@shortdocs; canonical=false
 trajectory
@@ -79,8 +69,7 @@ trajectory
 
 ## Shadows
 
-A path in three dimensions is hard to judge from one viewpoint. `shadows` adds its projections onto the
-three panes of the axis, the walls and the floor:
+Pass the same `limits` to `Axis3` and `shadows!` to project the path onto the three axis panes.
 
 ```@example TimeseriesMakie
 ϕ = reverse(0:0.1:8π)
@@ -97,11 +86,8 @@ shadows!(ax, x, y, z; limits, linewidth = 0.5)
 f
 ```
 
-- Pass the same `limits` to the axis and to `shadows!`, so that the shadows lie on the panes. By
-  default, `shadows!` takes the limits from the data.
-- `swapshadows` sets the pane that receives each shadow, with one entry each for `x`, `y`, and `z`:
-  `true` is the upper limit of that axis, and `false` the lower. The default is `(true, true, false)`.
-- If you rotate an `Axis3` until it shows the opposite pane, change the entry of that axis.
+If rotating the axis exposes the opposite pane, change the corresponding entry of
+`swapshadows = (true, true, false)`.
 
 ```@shortdocs; canonical=false
 shadows
@@ -109,11 +95,8 @@ shadows
 
 ## Traces
 
-`traces` draws each column of a matrix as a line. Use it to compare many channels, trials, or parameter
-values that share one time axis.
-
-This example draws five shifted sine waves, first on top of each other, and then apart. The colors show
-`y`, which has one value per column:
+`traces(x, y, Z)` plots each column of `Z` against `x`, colored by the corresponding value of `y`.
+Here the color gives the phase shift of each sine wave.
 
 ```@example TimeseriesMakie
 x = 0:0.1:10
@@ -137,22 +120,14 @@ Colorbar(f[1, 6], p)
 f
 ```
 
-`spacing` shifts each column relative to the one before:
+`spacing = :even` separates the vertical ranges of adjacent traces (middle), while
+`spacing = :close` shifts each trace until the two curves touch (right). Both panels
+multiply the shift by `offset = 1.5` to leave a gap. If traces with different means still
+overlap, center each column first. A `NaN` leaves a gap only in the affected trace.
 
-- A number shifts each column up by that much, in data units.
-- `:even` uses the same shift between all neighboring columns, large enough that no two neighbors overlap.
-  The first column is on top. If the lowest value of any column is above the highest value of the one
-  before, the shift is upwards instead.
-- `:close` places each column on top of the one before, so that the two touch where they are closest.
-- `NaN` leaves a gap in its own column only.
-
-`offset` multiplies these shifts, so it has no effect at the default `spacing = 0`. Here, `offset = 1.5`
-leaves a gap between the columns. Above 1, columns with different levels can still overlap, so subtract the
-mean of each column first.
-
-You can also pass a multivariate time series, as in `traces(X)`. The labels of its variables then set the
-colors, as `y` does here. Labels that are names, such as `:a` or `"CA1"`, count as 1, 2, 3, and so on. To draw
-all columns in one color, use `traces(X; linecolor = :blue)`.
+`traces(X)` uses the variable labels of a multivariate time series as `y`, substituting column
+indices for nonnumeric labels such as `:a` or `"CA1"`. For a single color, use
+`traces(X; linecolor = :blue)`.
 
 ```@shortdocs; canonical=false
 traces
@@ -160,8 +135,7 @@ traces
 
 ## Trail
 
-`trail` draws a path that fades into the past: the last point is opaque, and earlier points are more and
-more transparent. Use it to animate a path, or to show its direction in a still figure:
+`trail` increases the opacity along the path, showing the direction of motion in a still figure.
 
 ```@example TimeseriesMakie
 ϕ = reverse(0:0.1:8π)
@@ -187,13 +161,11 @@ hidedecorations!.(contents(f.layout))
 f
 ```
 
-- `color` takes one number per point, and looks up the colors in the colormap.
-- `alpha = i -> i^3` makes the trail fade faster than the default. The function takes the index of each
-  point, and its values are scaled to the range from 0 to 1.
-- `n_points` limits the trail to that many of the last points.
+The upper right panel colors the spiral by point index. In the lower left, `alpha = i -> i^3`
+makes earlier points fade faster, since `trail` rescales the cubed indices to the interval
+from 0 to 1. The lower right shows only the last 100 points.
 
-To animate a trail, put the points into an `Observable`, a container that redraws the plot when its value
-changes. This code adds one point of the spiral per frame, and saves a video:
+To animate the spiral, update the `Observable` with one new point per frame.
 
 ```julia
 f = Figure(size = (300, 300))
@@ -215,17 +187,15 @@ trail
 
 ## Kinetic
 
-`kinetic` draws a line of varying width, by default as wide as the curve has room for. Use it for a
-series that mixes slow and fast passages, so that a fast passage stays legible beside a slow one.
-
-The simplest call takes two coordinates. This curve has room everywhere, so its line has the full width:
+By default, `kinetic` narrows the line at tight turns and where two parts of the curve
+approach each other.
 
 ```@example TimeseriesMakie
 x = -π:0.1:π
 kinetic(x, sin.(x))
 ```
 
-A faster oscillation leaves less room, and the line becomes thinner:
+The line narrows toward the end of the chirp and during the burst at 0.5 s.
 
 ```@example TimeseriesMakie
 t = range(0, 1; length = 3000)
@@ -247,15 +217,9 @@ f
 
 ### Line width
 
-`linewidth` sets what the width follows:
-
-| `linewidth` | Width of the line |
-|:---|:---|
-| `:curv` (default) | as wide as the curve has room for |
-| `:x` or `:y` | follows that coordinate, between the two widths in `widthrange` |
-| a number | constant |
-
-This example draws the same curve with four settings:
+Only `linewidth = :curv` (the default) adjusts the width to the spacing between cycles.
+With `:x` or `:y`, the width follows that coordinate. For constant width, give a number.
+A vector of widths raises an error.
 
 ```@example TimeseriesMakie
 x = range(-2π, 2π; length = 400)
@@ -270,22 +234,16 @@ end
 f
 ```
 
-- Only `:curv` adapts to neighboring strands, the parts of the curve that run side by side. With `:x`, the
-  wide end merges the last cycles, and a constant width must suit the densest passage.
-- `widthrange` sets the smallest and the largest width, as in `widthrange = (1, 11)`.
-- Without `widthrange`, the widths range from 0.25 to 7 times `basewidth`, which defaults to the line
-  width of your theme. The figures use 1.5, the line width of Makie's default theme, which gives 0.375 to
-  10.5 pixels.
-- `linewidthscale` multiplies the width.
-- A vector of widths is not accepted.
-- Widths are always in pixels, and only the points set the axis limits. A wide line can therefore be cut
-  off at the edge of the axis.
-- If you zoom, `:curv` is measured again, while the other widths stay the same.
+In the `:x` panel, the last cycles merge as the line approaches the maximum width.
+Here `basewidth = 1.5` gives a range of 0.375 to 10.5 pixels. Set the limits directly
+with `widthrange = (1, 11)`. Only the points determine the axis limits, so the axis
+can clip a thick line.
 
 ### Dense passages
 
-`crowding` and `taper` control the width of a `:curv` line where the curve has little room. This example
-draws the burst from above with a small and a large value of each:
+At each point, `:curv` estimates the radius of the largest tangent disk that contains
+no other part of the curve. Since the radius is measured in pixels, zooming in can widen
+the line.
 
 ```@example TimeseriesMakie
 f = Figure(size = (860, 560))
@@ -306,36 +264,17 @@ hidedecorations!.(contents(f.layout))
 f
 ```
 
-- `crowding` is the fraction of the room that the line fills. At `1`, two long strands close
-  together just touch. The burst stays thinner, since its tight turns limit the width too (upper right).
-- `taper` is the largest relative change in width per pixel along the curve. At a low value, each tight spot
-  narrows the line far around it (lower left), so the width is even across an oscillation. At a high value,
-  only the spot itself is narrow (lower right), so the rest of an isolated thin loop keeps its full width.
-- `gamma` increases the contrast: above the default of 1, narrow parts become narrower, and the full width
-  stays the same.
-- Where the points are unevenly spaced, the line can be thinner than the room allows.
+`crowding` sets the fraction of the available diameter that the line fills. At `1`, parallel
+lines can touch, although tight turns still limit the width in the burst (upper right).
 
-The room at a point is the radius of the largest disc that touches the curve there and holds no other
-part of the curve. On a circle of radius `R`, the room is `R`. Between two strands at a distance `d`, the
-room is `d/2`. A tight turn and a nearby strand therefore narrow the line in the same way.
-
-The room is measured in pixels, so the widths follow the axis rather than the data. If you zoom into a
-dense passage, the line becomes thicker as the structure becomes visible.
+`taper` limits the relative change in width per pixel along the curve. At `0.005` the line
+narrows well before the burst (lower left), while at `0.2` the change is confined to the
+burst (lower right).
 
 ### Drawing method
 
-`geometry` sets how the line is drawn. The keyword is read once, when the plot is made, so a later
-change has no effect.
-
-| `geometry` | How the line is drawn | Backends |
-|:---|:---|:---|
-| `:mesh` | one shape that tapers linearly between points, with round joins and ends | all |
-| `:segments` | one piece per interval, each with a single width | all |
-| `:lines` | one `lines` call with a width per point, much like `:mesh` | `GLMakie`, `WGLMakie` |
-| `:auto` (default) | `:lines` with `GLMakie` and `WGLMakie`, `:mesh` with other backends | all |
-
-This example compares `:mesh` and `:segments` for a smooth curve, for sharp corners, and for a
-translucent spiral:
+On `CairoMakie`, the default `geometry = :auto` draws a continuous line (`:mesh`, left).
+Compare the joins when drawing each segment at a single width (`:segments`, right).
 
 ```@example TimeseriesMakie
 smooth_x = range(-2π, 2π; length = 200)
@@ -376,13 +315,9 @@ rowgap!(f.layout, 10)
 f
 ```
 
-- With `:segments`, the width steps from one interval to the next, so a smooth curve has a beaded edge.
-  The joints are left to `linecap`, which sets the shape of line ends.
-- `:segments` draws each joint twice, so a translucent line darkens at every point, and a sharp turn
-  leaves a visible lattice. `:mesh` has the same opacity along the whole line.
-- Of the two, only `:mesh` accepts one color per point.
-- `CairoMakie` cannot vary the width within one path, so `:lines` throws an error there if the width varies.
-  The figure therefore leaves out `:lines`.
+With `:segments`, the width changes in steps (top right). The ends of adjacent segments
+overlap, darkening the joins at sharp corners and along the translucent spiral.
+Use `:mesh` for uniform opacity or for one color per point.
 
 ```@shortdocs; canonical=false
 kinetic
@@ -390,11 +325,9 @@ kinetic
 
 ## Spike raster
 
-`spikeraster` draws one marker per spike, with time along `x` and one row per neuron. Use it to see the
-activity of a population at a glance.
-
-This example simulates 40 neurons that fire at 2 to 20 Hz, with exponentially distributed intervals between
-their spikes. `sortby` reorders the rows, which is usually what makes the structure of a population visible:
+Each row shows the spikes of one of 40 neurons, simulated with exponential interspike intervals
+at rates of 2 to 20 Hz. The panels order the neurons by index, spike count, and time of the first
+spike, respectively.
 
 ```@example TimeseriesMakie
 Random.seed!(42)
@@ -417,20 +350,16 @@ spikeraster!(ax, spikes; sortby = first)
 f
 ```
 
-`sortby = :rate` puts the most active neurons at the top. If `sortby` is a function, it is applied to the
-spike times of each neuron: `first` sorts by the first spike, with the earliest at the bottom.
+`sortby = :rate` places the most active neurons at the top. A function such as `first` takes
+each neuron's vector of spike times and gives the sorting key, with the smallest key at the bottom.
 
-You can pass the spikes in any of these forms:
+For a `Bool` matrix, use one row per neuron and one column per time point.
+With `TimeseriesTools` loaded, a labeled matrix can have the dimensions in either order,
+since `spikeraster`, `psth`, and `ratemap` read the times from `𝑡` even when the times have units.
 
-- one vector of spike times per neuron, as above. The times must have no units.
-- one [spike train](../TimeseriesTools/analysis/spiketrains.md) per neuron, as in `spikeraster(trains)`
-  below. The times can have units.
-- two vectors, as in `spikeraster(times, ids)`: the time of each spike, and the number of its neuron
-- a `Bool` matrix, neurons × time, that is `true` where a neuron spikes
-- with `TimeseriesTools` loaded, a labeled `Bool` matrix over time and neuron, in either order. The time
-  axis is read from its labels. `psth` and `ratemap` accept such a matrix too.
-
-This code makes one spike train per neuron, and plots the trains:
+For one vector of spike times per neuron, strip units with `spikeraster(ustripall.(spikes))`
+or convert the vectors to [spike trains](../TimeseriesTools/analysis/spiketrains.md), which
+can retain the units.
 
 ```julia
 trains = spiketrain.(spikes)
@@ -443,11 +372,8 @@ spikeraster
 
 ## PSTH
 
-`psth` draws a peri-stimulus time histogram: it pools the spikes of all neurons, counts them in bins, and
-shows the firing rate over time. Use it to see how a population responds to a stimulus.
-
-The input is a single vector of spike times, a single spike train, or a labeled `Bool` matrix. This example
-pools the `spikes` of the [spike raster](#Spike-raster) above:
+To draw a peri-stimulus time histogram (PSTH) for the 40 neurons, pool their
+[spike times](#Spike-raster) into one vector.
 
 ```@example TimeseriesMakie
 pooled = reduce(vcat, spikes)
@@ -464,15 +390,13 @@ psth!(ax, pooled; binwidth = 0.5, nneurons = length(spikes))
 f
 ```
 
-- For several spike trains, pool their spike times: `psth(reduce(vcat, spiketimes.(trains)))`.
-- `binwidth` sets the width of the bins, on the same scale as the spike times: 0.5 s here. If the times have
-  units, the width needs a unit of time too, such as `100u"ms"` from `Unitful`.
-- `nneurons` is the number of neurons. If you set it, the figure shows the rate per neuron.
-- The first bin starts at the earliest spike, and no keyword moves the bins. A stimulus at time 0
-  therefore usually falls inside a bin.
+The left panel gives the population rate, while the right shows the average rate per neuron
+(`nneurons = 40`) in 0.5 s bins. For spike times with units, give
+`binwidth` a unit of time too, e.g., `100u"ms"`. To pool several spike trains, use
+`psth(reduce(vcat, spiketimes.(trains)))`.
 
-For bins with fixed edges, use the histogram of Makie, `hist`, and weight each spike by the inverse of the
-bin width:
+The first bin starts at the earliest spike, so time zero need not coincide with a bin edge.
+For fixed edges, use `hist` and weight each spike by the reciprocal of the bin width.
 
 ```julia
 t = reduce(vcat, spikes)      # all spike times, relative to the stimulus
@@ -486,11 +410,9 @@ psth
 
 ## Rate map
 
-`ratemap` draws the firing rate of each neuron over time as a heatmap, with one row per neuron. Use it
-where a PSTH would hide the differences between neurons.
-
-The input is a matrix, neurons × time. This example counts the `spikes` of the
-[spike raster](#Spike-raster) in samples of 10 ms:
+For a separate rate estimate per neuron, use `ratemap` with a matrix of spike counts.
+Here we count [spikes](#Spike-raster) in 10 ms intervals (left) and average over 50
+consecutive samples (right).
 
 ```@example TimeseriesMakie
 S = zeros(Int, length(spikes), 1000)    # neurons × time, 10 s at 100 Hz
@@ -511,15 +433,11 @@ Colorbar(f[1, 3], p)
 f
 ```
 
-Most samples hold no spike, so the map without bins is hard to read. `binwidth` averages over that many
-samples, and each value is then the mean number of spikes per sample.
+`ratemap` averages the counts over `binwidth` samples (0.5 s here), discarding any incomplete
+final bin. Use a `Bool` matrix only if each neuron fires at most once per sample.
 
-- Samples at the end that do not fill a bin are left out.
-- The matrix can also be a mask, that is, a `Bool` matrix that is `true` where a neuron spikes. A mask holds
-  at most one spike per sample, so use samples short enough to separate the spikes.
-
-To show rates in Hz, multiply the counts by the sampling rate. To label the time axis in seconds, pass the
-times first:
+For firing rates in Hz, multiply the counts by the sampling rate (100 Hz) and pass the times in
+seconds as the first argument.
 
 ```@example TimeseriesMakie
 f = Figure(size = (430, 300))
@@ -535,13 +453,9 @@ ratemap
 
 ## Spectrum
 
-Two functions draw a power spectrum, and both need `TimeseriesTools`:
-
-- [`plotspectrum`](@ref) sets the log scales, limits, and labels of the axis for you.
-- [`spectrumplot`](@ref) is the recipe behind `plotspectrum`, and leaves the axis to you.
-
-This example adds tones at 10 Hz and 40 Hz to colored noise, which has more power at low frequencies, and
-marks the two peaks:
+[`plotspectrum`](@ref) sets logarithmic scales, limits, and axis labels for a spectrum.
+Pass `spectrum(x)`, since `plotspectrum(x)` fails for a time series. The two peaks correspond to
+tones at 10 and 40 Hz in colored noise.
 
 ```@example TimeseriesMakie
 Random.seed!(7)
@@ -552,14 +466,8 @@ x = colorednoise(t; α = 1.2) .+ tones
 plotspectrum(spectrum(x); peaks = 2, pwindow = 5)
 ```
 
-- The argument must be a spectrum. For a time series, `plotspectrum(x)` throws an error, so write
-  `plotspectrum(spectrum(x))`.
-- To set an axis label yourself, use `plotspectrum(spectrum(x); axis = (; xlabel = "Frequency (Hz)"))`.
-- To draw into an existing axis, use `plotspectrum!(ax, spectrum(x))`. The function keeps the labels that
-  `ax` already has.
-
-With `spectrumplot!`, you set up the axis yourself. The next figure labels the peaks of the same spectrum,
-and summarizes ten trials in one panel:
+Set a label with `axis = (; xlabel = "Frequency (Hz)")`, or call `plotspectrum!(ax, spectrum(x))`
+to keep existing labels. For other axis scales, use [`spectrumplot`](@ref) or `spectrumplot!`.
 
 ```@example TimeseriesMakie
 X = cat([colorednoise(t; α = 1.2) .+ tones for _ in 1:10]...; dims = 2)
@@ -581,20 +489,12 @@ f
 
 ### Peaks
 
-`peaks = 2` marks the two most prominent peaks. The prominence is the height of a peak above the higher
-of the two valleys that separate it from higher ground.
+`peaks = 2` marks the two most [prominent peaks](../TimeseriesTools/analysis/peaks.md#Finding-peaks).
+Each peak must be maximal over `pwindow` samples on either side. At a spacing of 1 Hz,
+the default of 10 excludes the peak at 10 Hz, since the plotted frequencies start at 1 Hz.
+Reduce `pwindow` or use a finer spacing, e.g., `spectrum(x, 0.25)`.
 
-A peak must also be the largest value within `pwindow` samples on either side, so no peak is found closer
-than `pwindow` samples to either end of the spectrum. The window counts samples, not hertz. The samples of
-`spectrum(x)` are 1 Hz apart here, so the default of 10 spans 10 Hz on each side and misses the peak at
-10 Hz. There are two ways to find that peak:
-
-- Lower `pwindow`, as in the examples.
-- Resolve the spectrum more finely: the samples of `spectrum(x, 0.25)` are 0.25 Hz apart, and the default
-  then finds both peaks.
-
-`annotate = true` labels each peak with its frequency. A pair of functions labels both coordinates and
-formats them:
+`annotate = true` labels each peak with its frequency. Pass two functions to format both coordinates.
 
 ```julia
 format = (f -> round(f; digits = 1), y -> round(y; digits = 2))
@@ -603,23 +503,11 @@ plotspectrum(spectrum(x); peaks = 2, pwindow = 5, annotate = format)
 
 ### Multivariate spectra
 
-A multivariate spectrum is drawn as a line and a band. By default, the line is the median across the
-variables, and the band is the interquartile range (IQR), which holds the middle half of the values.
-
-`average` replaces the median, and `width` sets the band:
-
-- a number: the full width of the band
-- a vector: the full width at each frequency
-- a function, such as `std`, which returns the full width at each frequency
-- a pair of numbers: the distances below and above the line
-- a pair of functions, which return the lower and the upper bound at each frequency
-- `nothing`: no band
-
-Numbers and vectors can have units. Without units, they are read in the unit of the spectrum.
-
-For the mean and a band of one standard deviation on either side, load `Statistics`, and set
-`average = mean` and `width = x -> 2std(x)`. On a logarithmic axis, a band that reaches zero or below ends at
-half the smallest positive value of the spectrum.
+The right panel shows the median and interquartile range (IQR) across the ten trials at
+each frequency. For the mean plus or minus one standard deviation, load `Statistics` and
+set `average = mean` and `width = x -> 2std(x)`, since `width` gives the full width of
+the band. On a logarithmic axis, a nonpositive lower bound is drawn at half the
+smallest positive value.
 
 ```@docs; canonical=false
 spectrumplot

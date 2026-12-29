@@ -4,14 +4,13 @@ CurrentModule = TimeseriesMakie
 
 # [TimeseriesMakie](https://www.github.com/brendanjohnharris/TimeseriesMakie.jl)
 
-[TimeseriesMakie.jl](https://github.com/brendanjohnharris/TimeseriesMakie.jl) adds plots for time
-series, spikes, and spectra to [Makie.jl](https://github.com/MakieOrg/Makie.jl). Each plot is a
-*recipe*: a function that you call in the same way as `lines` or `heatmap` from Makie.
+`TimeseriesMakie` adds plotting recipes for time series, spectra, and spike trains to
+[Makie.jl](https://github.com/MakieOrg/Makie.jl).
 
 ## Installation
 
-Makie draws its figures through a second package, the backend, such as `CairoMakie`, `GLMakie`, or
-`WGLMakie`. Install one of them together with `TimeseriesMakie`:
+On Julia 1.11 or later, install `TimeseriesMakie` with a Makie backend (`CairoMakie`, `GLMakie`,
+or `WGLMakie`).
 
 ```julia
 using Pkg
@@ -19,76 +18,48 @@ Pkg.add(["TimeseriesMakie", "CairoMakie"])
 using TimeseriesMakie, CairoMakie
 ```
 
-`TimeseriesMakie` needs Julia 1.11 or later. To plot labeled time series and spectra, add
-`TimeseriesTools` too.
+For labeled arrays and spectra, also install and load [`TimeseriesTools`](../TimeseriesTools/index.md).
 
 ## Recipes
 
-Each name in the table links to an example on the [Recipes](recipes.md) page.
-[Reference](reference.md) lists every attribute, the Makie word for a keyword that changes a plot.
+| Input | Recipe | Plot |
+|:---|:---|:---|
+| Two or three coordinates | [`trajectory`](recipes.md#Trajectory) | Path colored by step length, sample index, or a vector of values |
+| Three coordinates | [`shadows`](recipes.md#Shadows) | Projections onto the axis panes |
+| Two or three coordinates | [`trail`](recipes.md#Trail) | Path that fades toward the first point |
+| Two coordinates | [`kinetic`](recipes.md#Kinetic) | Line that narrows at tight turns and near other parts of the curve |
+| Matrix | [`traces`](recipes.md#Traces) | One line per column, optionally stacked |
+| Spike times by neuron | [`spikeraster`](recipes.md#Spike-raster) | One marker per spike, one row per neuron |
+| Pooled spike times | [`psth`](recipes.md#PSTH) | Peri-stimulus time histogram |
+| Spike counts or rates by neuron and time | [`ratemap`](recipes.md#Rate-map) | Heatmap of firing rates |
+| Spectrum | [`plotspectrum`](recipes.md#Spectrum) | Power against frequency on logarithmic axes |
+| Spectrum | [`spectrumplot`](recipes.md#Spectrum) | Power against frequency on custom axes |
 
-| Recipe | Draws |
-|:---|:---|
-| [`trajectory`](recipes.md#Trajectory) | a path in 2-D or 3-D, colored by speed, time, or your own values |
-| [`shadows`](recipes.md#Shadows) | the projections of a 3-D path onto the panes of its axis |
-| [`traces`](recipes.md#Traces) | the columns of a matrix, stacked or offset along `y` |
-| [`trail`](recipes.md#Trail) | a path that fades into the past, for animations |
-| [`kinetic`](recipes.md#Kinetic) | a path of varying width, by default as wide as the curve has room for |
-| [`spikeraster`](recipes.md#Spike-raster) | one marker per spike, with time along `x` and one row per neuron |
-| [`psth`](recipes.md#PSTH) | a peri-stimulus time histogram: the pooled spikes of all neurons over time |
-| [`ratemap`](recipes.md#Rate-map) | the firing rate of each neuron over time, as a heatmap |
-| [`spectrumplot`](recipes.md#Spectrum) | a power spectrum, with optional markers at its peaks |
-| [`plotspectrum`](recipes.md#Spectrum) | the same, on an axis with log scales, limits, and labels already set |
+See the [reference](reference.md) for the attributes of each recipe.
 
 ## Plotting time series
 
-With `TimeseriesTools` loaded, you can plot a labeled array (a `ToolsArray`), such as a series or a
-spectrum, without passing its times or frequencies. They are read from the labels of the array.
+With `TimeseriesTools` loaded, `plot(x)` reads the coordinates from the dimensions of a `ToolsArray`.
+For a vector, matrix, or three-dimensional array, `plot` calls `lines`, `heatmap`, or `volume`,
+respectively. Volumes require `GLMakie` or `WGLMakie`.
 
-`plot` chooses a type by the number of dimensions: `lines` for a series, `heatmap` for a matrix, and
-`volume` for a three-dimensional array. Volumes need `GLMakie` or `WGLMakie`, since `CairoMakie`
-draws none.
-
-The recipes take these arrays:
-
-| Array | Recipe | Result |
-|:---|:---|:---|
-| Univariate series | `kinetic`, `trail`, `trajectory` | a line against time |
-| Series of three variables | `trail`, `trajectory` | a path in space |
-| Series of three variables | `shadows` | the projections of that path |
-| Multivariate series | `traces` | one trace per variable |
-| `Bool` matrix over time and neuron | `spikeraster`, `psth`, `ratemap` | spikes or firing rates over time |
-| Vector of spike trains | `spikeraster` | one row of spikes per train |
-| Spike train | `psth` | firing rate over time |
-| Spectrum | `spectrumplot`, `plotspectrum` | power against frequency |
-
-- The neurons of a `Bool` matrix are numbered from 1, whatever their labels.
-- `spectrumplot` and `plotspectrum` have no methods until `TimeseriesTools` is loaded.
+`trajectory(x)`, `trail(x)`, and `kinetic(x)` plot a single variable against time.
+For a series of three variables, `trajectory(x)`, `trail(x)`, and `shadows(x)` use the variables
+as spatial coordinates. Use `traces(x)` to plot each variable against time.
 
 ### Series with units
 
-These plots accept units:
+For axis labels with units, use `plot`, `lines`, `kinetic`, or `trail` for a single variable
+and `traces` for several variables. `trajectory` drops the units of a single variable.
+[`psth`](recipes.md#PSTH) accepts a single spike train with units.
 
-- `plot`, `lines`, `kinetic`, `trail`, and `trajectory` of a univariate series, and `traces` of a
-  multivariate series. All of them except `trajectory` show the units on the axes.
-- [`plotspectrum`](@ref)
-- `spikeraster` of a vector of [spike trains](../TimeseriesTools/analysis/spiketrains.md), and `psth` of a
-  single train
-- `spikeraster`, `psth`, and `ratemap` of a labeled matrix
+For spectra with units, use [`plotspectrum`](@ref). With times in seconds or milliseconds,
+`spectrum(x)` gives frequencies in `s^-1` or `ms^-1`. For a single spectrum, `plot`, `lines`,
+and `spectrumplot` fail with these units but accept `Hz` and `kHz`.
 
-If you set the `binwidth` of `psth`, give it a unit of time too, such as `0.1u"s"`.
-
-The following plots throw an error:
-
-- `trail`, `trajectory`, and `shadows` of a series of three variables, if the values have units
-- `spikeraster` of vectors of spike times with units. Strip each vector, as in
-  `spikeraster(ustripall.(spikes))`, or pass spike trains, which can have units.
-- `plot` of a matrix, if the times or the labels have units, but not the values
-- `plot` and `lines` of a spectrum, and `spectrumplot` of a univariate spectrum, if the frequencies are in
-  `s^-1` or `ms^-1`, the units that `spectrum` uses. By default, Makie cannot draw an axis in these units, but
-  one in `Hz` or `kHz` works.
-
-For those, strip the units first with `ustripall`:
+Use `ustripall` before calling `plot` on a matrix with units on the axes alone, or
+`trajectory`, `trail`, or `shadows` on three variables with units on the values.
+Otherwise these calls fail.
 
 ```julia
 using TimeseriesTools, Unitful, TimeseriesMakie, CairoMakie
@@ -98,7 +69,7 @@ X = Timeseries(x, t, [:x, :y, :z])
 trajectory(ustripall(X))
 ```
 
-To write the exponents of units as superscripts, `m²` rather than `m^2`, set an environment variable:
+To display exponents as superscripts (`m²`), set `UNITFUL_FANCY_EXPONENTS`.
 
 ```julia
 ENV["UNITFUL_FANCY_EXPONENTS"] = true

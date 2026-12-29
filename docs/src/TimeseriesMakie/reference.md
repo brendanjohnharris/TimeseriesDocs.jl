@@ -4,8 +4,8 @@ CurrentModule = TimeseriesMakie
 
 # Reference
 
-This page lists every recipe and helper function, with its attributes. All entries for spectra, such as
-`plotspectrum`, and `decompose` need `TimeseriesTools`. For examples, see [Recipes](recipes.md).
+Load `TimeseriesTools` for `decompose`, `spectrumplot`, and `plotspectrum`.
+See [Recipes](recipes.md) for examples.
 
 ```@index
 Pages = ["reference.md"]

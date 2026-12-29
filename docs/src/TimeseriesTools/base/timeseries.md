@@ -4,13 +4,10 @@ CurrentModule = TimeseriesBase
 
 # Time series
 
-[`Timeseries`](@ref) makes a time series from your values and their times. You can also attach a name and
-other information, or convert the solution of a differential equation.
-
 ## From values and times
 
-Give the values first, and the times second. Any further arguments are extra dimensions, such as
-[`Var`](@ref) for the variables in the columns of a matrix:
+[`Timeseries`](@ref) takes a vector or matrix of values followed by the time points.
+For a matrix, use [`Var`](@ref) to label the columns.
 
 ```@example types
 using TimeseriesTools
@@ -19,31 +16,28 @@ x = Timeseries(rand(100), t)                 # one variable
 m = Timeseries(rand(100, 4), t, Var(1:4))    # four variables
 ```
 
-- The times can be plain numbers, quantities with units (see [Units](unitful.md)), or `DateTime` values
-  (see [Dates](dates.md)).
-- The times can also be given as a dimension, `𝑡(t)`.
-- The time dimension is [`𝑡`](@ref), not the `Ti` of `DimensionalData`, which [`times`](@ref) and the
-  analysis functions do not recognize. To type `𝑡`, see
-  [Arrays and dimensions](arrays.md#Selection-by-label).
+The time points can be numbers, [quantities with units](unitful.md), or [dates](dates.md).
+`Timeseries` wraps the time points in [`𝑡`](arrays.md#Selection-by-label) unless you pass
+a dimension explicitly. Use `𝑡(t)` for time, since [`times`](@ref) and the methods that call
+`times` do not recognize `DimensionalData.Ti`.
 
 ## Regular sampling
 
-A series is *regular* if its times are a range, such as `0.0:0.01:0.99`. Some analyses, such as a power
-spectrum, need a regular series. To test whether a series is regular, use `isa`:
+A series with a range of time points is a `RegularTimeseries`, as required for a
+[power spectrum](../analysis/spectra.md) of a sampled signal.
 
 ```@example types
 i = Timeseries(rand(50), sort(rand(50)))     # at random times
 x isa RegularTimeseries, i isa RegularTimeseries
 ```
 
-- Only a range counts as regular. If evenly spaced times are stored in a vector, such as a column read from
-  a file, call [`regularize`](@ref) first, which replaces the vector by a range.
-- Do not test with `IrregularTimeseries`: every regular series is also an `IrregularTimeseries`.
+Evenly spaced times read from a file usually form a vector. Use [`regularize`](utils.md#Nearly-regular-times)
+to replace the vector with a range. Test for regular sampling with `isa RegularTimeseries`,
+since `IrregularTimeseries` includes regular series.
 
 ## Name and metadata
 
-The keyword `name` gives a series a name, and `metadata` attaches a dictionary of further information. To
-read them back, call the functions `name` and `metadata`:
+Use `name` to identify the series and `metadata` for information about the recording.
 
 ```@example types
 s = Timeseries(rand(3), 0.0:0.1:0.2;
@@ -53,22 +47,21 @@ name(s), metadata(s)[:subject]
 
 ## Spike trains
 
-A [`SpikeTrain`](@ref) is a series of `Bool` values, where `true` marks a spike. [`spiketrain`](@ref) makes
-one from a vector of spike times, and stores a `true` at each of these times. A regularly sampled series of
-`Bool` values is a spike train too:
+A series of `Bool` values is a [`SpikeTrain`](@ref). For a binned train, `spiketimes` selects
+the times at which the value is `true`.
 
 ```@example types
 binned = Timeseries([false, true, false, true], 0.0:0.1:0.3)
 binned isa SpikeTrain, spiketimes(binned)
 ```
 
-For the analysis of spike trains, see [Spike trains](../analysis/spiketrains.md).
+To construct a train directly from spike times, use [`spiketrain`](../analysis/spiketrains.md).
 
 ## From differential-equation solutions
 
-`Timeseries` also accepts the solution of a differential equation. The method needs `SciMLBase`, which comes
-with any solver package, such as `OrdinaryDiffEq`. The time points of the solution become the time axis, and
-each element of the state vector becomes a variable:
+With `SciMLBase` loaded (here by `OrdinaryDiffEq`), `Timeseries(sol)` gives one column per
+state variable. Even with a fixed `saveat`, the solver stores the times in a vector,
+so we call `regularize` before computing a spectrum.
 
 ```julia
 using OrdinaryDiffEq, TimeseriesTools
@@ -80,22 +73,19 @@ x = regularize(x)            # now regular
 metadata(x)[:retcode]        # the return code of the solver
 ```
 
-- A solution stores its times as a vector, even when `saveat` spaces them evenly. Call
-  [`regularize`](@ref) before anything that needs regular sampling, such as a spectrum.
-- The metadata of the series holds the algorithm of the solver, under `:alg`, and its return code, under
-  `:retcode`.
-- If a callback changes the state, the solution can hold that time point twice, before and after the change.
-  The series keeps the last value, and the metadata holds the earlier ones under `:callback_values`.
-- An `EnsembleSolution`, which holds several runs, becomes a vector of time series over an [`Obs`](@ref)
-  dimension.
+The metadata include the solver algorithm (`:alg`) and return code (`:retcode`).
+If a callback saves several states at the same time, the series keeps the last state and
+`metadata(x)[:callback_values]` holds the earlier states.
+
+An `EnsembleSolution` gives a vector of time series indexed by [`Obs`](@ref).
 
 ## Type names
 
-To write a method for one kind of series, use the name of its type, as in `f(x::RegularTimeseries)`:
+Use these aliases for dispatch, as in `f(x::RegularTimeseries)`. A series can match several aliases.
 
 | Type | Series |
 |:---|:---|
-| [`AbstractTimeseries`](@ref) | all series: the first dimension is `𝑡` |
+| [`AbstractTimeseries`](@ref) | first dimension is a time dimension, usually `𝑡` |
 | [`UnivariateTimeseries`](@ref) | one dimension |
 | [`MultivariateTimeseries`](@ref) | two dimensions, time first |
 | [`RegularTimeseries`](@ref) | times stored as a range |
@@ -107,9 +97,7 @@ To write a method for one kind of series, use the name of its type, as in `f(x::
 | [`DateTimeseries`](@ref) | times from `Dates` (see [Dates](dates.md)) |
 | [`SpikeTrain`](@ref) | `Bool` values, `true` at each spike |
 
-These names are aliases for a [`ToolsArray`](@ref) of a particular kind, so a series can have several of
-these types at once. For example, a regularly sampled vector is a `UnivariateTimeseries`, a
-`RegularTimeseries`, and a `UnivariateRegular`. The four variables from the first example form a `MultivariateRegular`:
+For example, `m` has four variables sampled at regular intervals.
 
 ```@example types
 m isa MultivariateRegular

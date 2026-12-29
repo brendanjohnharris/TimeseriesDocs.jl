@@ -127,8 +127,9 @@ f
 In the left panel the five curves overlap. With `spacing = :even` (middle), each curve is shifted down by the same amount relative to the preceding one.
 The first column, in red, is at the top.
 
-With `spacing = :close` (right), each curve shifts up until the two curves touch at their closest point.
-Both panels use `offset = 1.5` to multiply the shifts by 1.5, leaving a gap.
+With `spacing = :close` (right), the red curve is at the bottom.
+The shift between adjacent curves is the smallest upward displacement that prevents them from crossing.
+In both panels, `offset = 1.5` multiplies the shifts by 1.5 to leave a gap.
 At the default `spacing = 0`, changing `offset` has no effect.
 
 If traces with different means still overlap, center each column first.
@@ -145,7 +146,7 @@ traces
 ## Trail
 
 `trail` shows the direction of motion along a path by increasing the opacity from the first point to the last.
-Here we use the same inward spiral as in [Trajectory](#Trajectory).
+The path is the inward spiral from [Trajectory](#Trajectory).
 
 ```@example TimeseriesMakie
 ϕ = reverse(0:0.1:8π)
@@ -348,7 +349,7 @@ kinetic
 ## Spike raster
 
 A spike raster shows one row per neuron, with a marker at each spike time.
-Here we simulate 10 s of activity for 40 neurons, each with a background firing rate between 2 and 20 Hz.
+The simulated recording contains 10 s of activity from 40 neurons. Background firing rates range from 2 to 20 Hz.
 The intervals between background spikes are exponentially distributed.
 We add a burst of spikes centered at 4 s.
 
@@ -435,7 +436,7 @@ If the spike times have units, give `binwidth` a unit of time too, e.g., `100u"m
 
 The first bin in `psth` starts at the earliest spike, so a stimulus can fall inside a bin.
 To place an edge at the stimulus, use the Makie histogram `hist`.
-Here we measure time relative to 4 s and weight each spike by the reciprocal of the bin width.
+Subtract 4 s from each spike time and weight each spike by the reciprocal of the bin width.
 
 ```@example TimeseriesMakie
 t = pooled .- 4               # seconds relative to a stimulus at 4 s

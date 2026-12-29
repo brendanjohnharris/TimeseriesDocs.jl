@@ -32,8 +32,8 @@ map(length, C, x)
 ```
 
 The three lengths retain the grouping of the ranges in `x`.
-For a long type name, you can obtain the leaf type from the array itself.
-Here the ranges are two levels down, so we apply `eltype` twice before summing each range.
+You can also obtain the leaf type with `eltype`.
+The ranges in `x` are two levels down, so we apply `eltype` twice.
 
 ```@example MoreMaps
 C = Chart(leaf = eltype(eltype(x)))

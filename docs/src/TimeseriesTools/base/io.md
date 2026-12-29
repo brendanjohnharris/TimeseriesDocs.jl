@@ -11,7 +11,7 @@ A [tab-separated text file](#Text-files) lets you exchange measurements with oth
 
 [`savetimeseries`](@ref) and [`loadtimeseries`](@ref) infer the format from the file extension.
 For `.jld2` files, load [JLD2.jl](https://github.com/JuliaIO/JLD2.jl).
-Here we save five voltage measurements in a temporary directory.
+The example uses a temporary directory for the recording.
 
 ```@example io
 using TimeseriesTools, Unitful, JLD2
@@ -92,7 +92,8 @@ r[Var = At("CA1")]
 The channel labels come from the header, so `At("CA1")` selects the third column of the file.
 
 If a measurement is missing, `readdlm` can return an empty string or a marker such as `NA`.
-Here we replace the middle measurement of channel `CA1` with `NA` and convert nonnumeric entries to `NaN`.
+In this version of the file, `NA` replaces the middle measurement of channel `CA1`.
+Convert nonnumeric entries to `NaN` before constructing the series.
 
 ```@example io
 write(file, "time,V1,CA1\n0.0,1.2,0.3\n0.1,1.1,NA\n0.2,0.9,0.4\n")
@@ -107,7 +108,6 @@ Use [`resample`](../analysis/interpolation.md#New-time-points) to interpolate on
 
 ## Spectra and several arrays
 
-`savetimeseries` takes a time series.
 To store a spectrum alongside the series in the same file, use `jldsave` from `JLD2`.
 
 ```@example io

@@ -79,7 +79,7 @@ plot!(ax, x) # hide
 fig # hide
 ```
 
-**[A labeled series](TimeseriesTools/base/timeseries.md)**. The axes of this brown noise trace take their units from the series, seconds for time and volts for voltage.
+**[A labeled series](TimeseriesTools/base/timeseries.md)**. The axis labels give the units of the brown noise recording. Time is in seconds and voltage in volts.
 
 ```@raw html
 </figure>
@@ -437,7 +437,7 @@ scatter!(ax, xn, yn; markersize = 6, color = (:black, 0.5)) # hide
 fig # hide
 ```
 
-**[Normalization](Normalization/index.md)**. `Sigmoid` maps the sample mean to 0.5. Values below and above the mean approach 0 and 1, respectively, as the distance from the mean increases.
+**[Normalization](Normalization/index.md)**. `Sigmoid` maps the sample mean to 0.5. The curve flattens near 0 and 1.
 
 ```@raw html
 </figure>

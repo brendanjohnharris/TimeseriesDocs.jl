@@ -53,7 +53,7 @@ A = analyticamplitude(xb)
 f = instantaneousfreq(xb)    # in Hz
 ```
 
-The first frequency estimate exceeds 13 Hz. To compare the estimates over the full 5 s, plot the amplitude over the filtered signal and the frequency below.
+To compare the estimates over the full 5 s, plot the amplitude over the filtered signal and the frequency below.
 
 ```@example filt
 using CairoMakie, TimeseriesMakie
@@ -97,7 +97,7 @@ duration(a) + duration(b), duration(s)
 ```
 
 The joined series spans 2.31 s, compared with 2.9 s for the two segments together.
-Given a vector of segments, `phasestitch` discards a fraction `trim` (default 0.1) at both ends of each segment.
+`phasestitch` discards a fraction `trim` (default 0.1) at both ends of each segment in the vector.
 Each subsequent segment starts at the first sample whose phase differs from the last retained phase by less than `tol` (default 0.05 radians).
 If no sample matches, `phasestitch` warns and skips that segment.
 

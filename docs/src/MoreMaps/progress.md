@@ -12,7 +12,7 @@ using Term               # Need to load Term to trigger the extension
 # Progress and monitoring
 
 A progress logger receives an update as each call to the mapped function finishes.
-For a map over 20 elements, `LogLogger(4)` prints a message every five elements.
+For a sequential map over 20 elements, `LogLogger(4)` prints an initial message and an update every five elements.
 
 ```@example MoreMaps
 using MoreMaps

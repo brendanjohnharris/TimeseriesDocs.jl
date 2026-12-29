@@ -120,8 +120,9 @@ Only the broader peak, centered near 10.1 Hz, corresponds to the simulated oscil
 With automatic peak detection, `peak_threshold` sets the minimum prominence in robust standard deviations of the residuals (default 5).
 To keep only the most prominent peak, set `peaks = 1`.
 
-Here we specify one segment and fix the slope at the simulated value.
-With an integer `components`, `fit` returns the initial estimate. Use [`fit!`](@ref) to refine the model in place.
+Specifying the number of segments changes how the model is fitted.
+For example, `components = 1` gives an initial estimate for a single segment.
+Use [`fit!`](@ref) to refine the model in place, here with the slope fixed at −1.5.
 
 ```@example mapple
 m2 = fit(MAPPLE, Slog; components = 1, peaks = 1)   # a rough fit
@@ -130,10 +131,12 @@ betas(m2), peakcentres(m2)
 ```
 
 `w = true` weights each squared residual by the [local spacing in log frequency](@ref logweights).
-These weights affect the refinement only. The initial peak detection can still find spurious peaks in an unbinned spectrum.
+The initial peak detection ignores the weights, so noise in an unbinned spectrum can still give spurious peaks.
 
-With an integer `components`, passing `w` to `fit` gives an `ArgumentError`.
-With `components = :auto`, pass `w` directly to `fit` and other refinement options in `refine`, e.g., `refine = (; multistart = 4)` for four additional fits from random starting values.
+When `components` is an integer, pass `w` to `fit!`. Passing it to `fit` gives an `ArgumentError`.
+
+Automatic selection (`components = :auto`) includes refinement. Pass `w` directly to `fit` and group the other options in `refine`.
+For example, `refine = (; multistart = 4)` adds four fits from random starting values.
 
 ### Fixed parameters
 

@@ -7,7 +7,7 @@ CurrentModule = TimeseriesBase
 ## Sampling rate and duration
 
 The sampling period is the time between successive samples of a [regular series](timeseries.md#Regular-sampling).
-Here we sample a sine wave 100 times per second.
+The sine wave below has 100 samples per second.
 
 ```@example utils
 using TimeseriesTools
@@ -61,7 +61,6 @@ w = window(x, 100, 50)           # windows of 100 samples, sliding by 50
 length(w)
 ```
 
-The series now contains 19 full windows.
 In `buffer` the third argument specifies the overlap in samples, which defaults to zero.
 Both functions preserve the other dimensions, such as variables and trials.
 Pass `discard = false` to keep incomplete windows at the end.

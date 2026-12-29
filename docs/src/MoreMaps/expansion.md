@@ -42,9 +42,8 @@ Here we distribute the nine combinations over [several threads](backends.md#Thre
 alphas = [0.1, 0.5, 1.0]
 betas = [1, 2, 3]
 C = Chart(Threaded(), Iterators.product)
-results = map(C, alphas, betas) do α, β
-    sum(α * sin(x) + β * cos(x) for x in 1:100)
-end
+response(α, β) = sum(α * sin(x) + β * cos(x) for x in 1:100)
+results = map(response, C, alphas, betas)
 ```
 
 Each row corresponds to a value of `α` and each column to a value of `β`.
@@ -55,11 +54,12 @@ To keep the parameter values as labels, pass both inputs as dimensions from `Dim
 
 ```@example MoreMaps
 using DimensionalData
-C = Chart(Iterators.product)
-map(+, C, X(x), Y(y))
+labeled = map(response, C, X(alphas), Y(betas))
+labeled[X = At(0.5), Y = At(2)]
 ```
 
-If you leave either input as a plain range, the matrix loses its labels.
+The label pair `(0.5, 2)` selects the middle entry of `results`.
+If you leave either input as a plain vector, the matrix loses its labels.
 For one labeled dimension, no expansion is necessary, as in `map(sqrt, Chart(), X(x))`.
 
 ## Other combinations
@@ -100,4 +100,4 @@ sums = map(+, C, x, y)
 sums[1, 1]
 ```
 
-Each entry is now a matrix. The diagonal contains the elementwise sums, 6 and 8 for the first pair.
+Each entry is now a matrix. Its diagonal gives the sum of the two vectors, as in the previous example.

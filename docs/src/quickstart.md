@@ -6,6 +6,7 @@ CurrentModule = TimeseriesTools
 
 A time series stores the measurements and their times in one array.
 In this example the voltage is the sum of two tones, each of which produces a peak in the power spectrum.
+For measurements stored in a CSV file, see [Files from other programs](TimeseriesTools/base/io.md#Files-from-other-programs).
 
 ## Installation
 
@@ -53,8 +54,8 @@ The sampling rate is 100 Hz, written as `100.0 s⁻¹`.
 
 ## Plotting
 
-`plot` reads the times from the series. To include both ends of the first second, select the first 101 samples.
-If you are working in a terminal, you can save the plot with `save("voltage.png", plot(x[1:101]))`.
+`plot` reads the times from the series. At 100 Hz, the first 101 samples include both ends of the first second.
+You can also [select this interval by time](TimeseriesTools/base/arrays.md#Selection-by-label) with `x[𝑡 = 0u"s" .. 1u"s"]`.
 
 ```@example quickstart
 plot(x[1:101])
@@ -63,18 +64,20 @@ plot(x[1:101])
 The time axis is in deciseconds (`ds`), so 10 ds is one second.
 The 3 Hz tone completes three cycles in that second. The smaller ripples come from the 12 Hz tone.
 
+To save the figure from a terminal, use `save("voltage.png", plot(x[1:101]))`.
+
 ## A power spectrum
 
 A [power spectrum](TimeseriesTools/analysis/spectra.md) separates the two tones by frequency.
-For the full 10 s recording, we choose a frequency spacing of 0.5 Hz.
-Pass the spacing as the second argument to [`powerspectrum`](@ref).
+Both 3 and 12 Hz fall on a grid with a spacing of 0.5 Hz.
+With this spacing, [`powerspectrum`](@ref) averages the spectra of overlapping 2 s segments of the recording.
 
 ```@example quickstart
 S = powerspectrum(x, 0.5u"Hz")
 freqs(S)[1:3], unit(eltype(S))
 ```
 
-The first three frequencies are 0, 0.5, and 1 Hz. Each value in `S` is a power spectral density, with units of `s V²` or equivalently `V²/Hz`.
+Each value in `S` is a power spectral density, with units of `s V²` or equivalently `V²/Hz`.
 
 `plotspectrum` uses logarithmic axes. To read the frequencies of the two peaks, include ticks at 3 and 12 Hz.
 
@@ -83,3 +86,4 @@ plotspectrum(S; axis = (; xticks = [1, 3, 6, 12, 24, 48]))
 ```
 
 The larger peak at 3 Hz corresponds to the slower oscillation. The smaller peak at 12 Hz corresponds to the ripples in the voltage trace.
+The [tutorial](TimeseriesTools/tutorial.md) uses the frequency of a peak to filter a noisy recording.

@@ -91,7 +91,7 @@ r isa RegularTimeseries
 The fit uses all the sample times, so the first time can fall a few milliseconds before or after midnight.
 
 ```@example dates
-collect(times(r)[1:2])     # 6 hours apart
+collect(times(r)[1:2])
 ```
 
 The fitted times are again six hours apart.

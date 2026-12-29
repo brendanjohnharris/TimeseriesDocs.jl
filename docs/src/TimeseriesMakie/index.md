@@ -96,7 +96,8 @@ walk = Timeseries(positions, t, Var([:x, :y, :z]))
 trajectory(ustripall(walk))
 ```
 
-The axes of the random walk give distances in meters. Color indicates the distance traveled in each 0.05 s step.
+The coordinates of the random walk are still in meters, although the axis labels omit the unit.
+Color indicates the distance traveled in each 0.05 s step.
 
 Use `ustripall` before calling `plot` on a matrix if only the dimension labels have units.
 Otherwise the heatmap can fail.

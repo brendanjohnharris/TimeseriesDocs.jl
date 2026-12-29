@@ -84,7 +84,7 @@ z = downsample(x, 10; antialias = false)   # only keep 1 in 10
 samplingrate(x), samplingrate(y)
 ```
 
-Both series have a sampling rate of 100 Hz. Compare their spectra at 3 and 30 Hz.
+The sampling rate drops from 1 kHz in `x` to 100 Hz in both `y` and `z`. Compare the spectra of `y` and `z` at 3 and 30 Hz.
 
 ```@example down
 using CairoMakie, TimeseriesMakie
@@ -106,7 +106,8 @@ Neither `x[1:10:end]` nor `resample` on a coarser grid applies this filter.
 Since [`DSP` also exports `resample`](../extensions.md#Names-exported-twice), write `TimeseriesTools.resample` when both packages are loaded.
 
 `downsample` takes a positive integer factor.
-To go from 250 Hz to 100 Hz, double the sampling rate first, then divide by five with `downsample(upsample(x, 2), 5)`.
+For a noninteger ratio, combine `upsample` and `downsample`.
+For example, `downsample(upsample(y, 2), 5)` reduces the sampling rate of `y` from 100 Hz to 40 Hz.
 
 ## Missing values
 
@@ -125,7 +126,7 @@ h = impute(g)
 count(isnan, g), count(isnan, h)
 ```
 
-All 13 missing values have been replaced. Use their positions in `g` to mark the interpolated values in `h`.
+Use the positions of the gaps in `g` to mark the interpolated values in `h`.
 
 ```@example interp
 using CairoMakie, TimeseriesMakie

@@ -4,7 +4,8 @@ CurrentModule = MoreMaps
 
 # [MoreMaps.jl](https://github.com/brendanjohnharris/MoreMaps.jl)
 
-`MoreMaps` extends Julia's `map`. For example, you can compute a spectrum for each column of a recording on several threads and report progress as each spectrum is computed.
+`MoreMaps` extends Julia's `map` to run calculations in parallel and report their progress.
+For example, each thread can compute the spectrum of a different channel in a recording.
 
 ## Installation
 
@@ -39,12 +40,14 @@ map(sqrt, C, x)
 nothing # hide
 ```
 
+After the initial message, `LogLogger(2)` requests two progress reports.
+Here the second and fourth elements trigger the reports, even if they finish out of order.
 For progress messages alone, pass the logger directly to `map`, as in `map(sqrt, LogLogger(2), x)`.
 
 ## Time series
 
 For a multivariate [time series](../TimeseriesTools/base/timeseries.md), each column contains the measurements of one variable.
-Here we pass the columns to `map` with `eachslice`, so that each call to [`powerspectrum`](../TimeseriesTools/analysis/spectra.md) receives one series.
+`eachslice(X; dims = Var)` separates the columns so that each call to [`powerspectrum`](../TimeseriesTools/analysis/spectra.md) receives one series.
 `LogLogger(0)` reports every completed call.
 
 ```@example MoreMaps

@@ -53,7 +53,7 @@ To compute only this row, index `own` with a vector of names.
 own[[:peak_hz]](X)
 ```
 
-`own[[:peak_hz]]` is a set with one feature, so each channel retains the time axis.
+`own[[:peak_hz]]` is a set with one feature. It passes each channel to `powerspectrum` with its sample times.
 `own[:peak_hz]` is a single feature. Calling that feature on the matrix `X` fails because `powerspectrum` receives plain vectors without sample times.
 
 ## Combining sets
@@ -82,7 +82,7 @@ Both operations compare names alone. For a shared name, `∩` keeps the feature 
 
 ## Choosing features
 
-`getnames(combined)` lists the available features. Here we select one from each of the three sets by name.
+`getnames(combined)` lists the available features. A vector of three names selects one feature from each set.
 
 ```@example featuresets
 chosen = combined[[:peak_hz, :low_freq_power, :prediction_scale]]

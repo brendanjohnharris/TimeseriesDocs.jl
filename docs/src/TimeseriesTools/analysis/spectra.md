@@ -38,7 +38,7 @@ The second argument of `powerspectrum`, `f_min`, specifies the spacing between f
 freqs(S)[2] - freqs(S)[1]
 ```
 
-Resolving frequencies 0.1 Hz apart requires all 10 s of data.
+A frequency spacing of 0.1 Hz requires all 10 s of data.
 For a spacing of 1 Hz, a segment of 1 s suffices.
 Use [`_powerspectrum`](@ref) to compute a separate spectrum for each segment.
 
@@ -79,7 +79,7 @@ The ratio can differ for other signals since `powerspectrum` rescales the estima
 
 ### Multivariate series
 
-For a multivariate series, `powerspectrum` computes one spectrum per column.
+For several variables sampled at the same times, pass the entire matrix to `powerspectrum`.
 
 ```@example spec
 m = Timeseries(randn(10000, 3), t, Var([:a, :b, :c]))
@@ -87,7 +87,7 @@ Sm = powerspectrum(m, 0.5)
 dims(Sm)
 ```
 
-The [`MultivariateSpectrum`](@ref) retains the variable labels `:a`, `:b`, and `:c`.
+Each column of the [`MultivariateSpectrum`](@ref) contains one spectrum. The columns retain the labels `:a`, `:b`, and `:c`.
 
 ## Log-frequency sampling
 
@@ -102,7 +102,8 @@ plotspectrum(P)
 ```
 
 The slope is close to −1 on the logarithmic axes of [`plotspectrum`](../../TimeseriesMakie/recipes.md#Spectrum).
-The interval from 10 to 100 Hz contains ten times as many samples as the equally wide interval from 1 to 10 Hz.
+On these axes, 1 to 10 Hz and 10 to 100 Hz span the same distance.
+The second interval contains ten times as many frequency steps.
 
 To give both intervals similar weight in a [spectral fit](peaks.md), use [`logsample`](@ref).
 By default, `logsample` takes the geometric mean of the power in each bin of equal width in log frequency.
@@ -112,7 +113,6 @@ L = logsample(P[𝑓 = 1 .. 500])
 length(P), length(L)
 ```
 
-The original spectrum contains 5001 frequencies. Starting at 1 Hz gives 66 bins.
 Plot the averages over the original spectrum, omitting zero on the logarithmic axis.
 
 ```@example spec

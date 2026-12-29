@@ -58,7 +58,7 @@ Replacing `𝑓` with either one gives an array outside `AbstractSpectrum`, so `
 
 As for [time series](timeseries.md#Type-names), use the type names below in method signatures.
 For example, `g(S::UnivariateSpectrum)` accepts a vector such as `P`.
-Since the frequencies form a range, `P` is also a [`RegularSpectrum`](@ref).
+The frequencies form a range, so `P` is also a [`RegularSpectrum`](@ref).
 
 For several variables, a `MultivariateSpectrum` has one column per variable and a `MultivariateSpectrogram` has one slice per variable along the third dimension.
 

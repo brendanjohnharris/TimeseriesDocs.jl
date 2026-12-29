@@ -60,8 +60,6 @@ If you have separate training and test sets, estimate the parameters from the tr
 
 By default, `fit` estimates one set of parameters for the whole array (`dims = nothing`).
 To standardize each slice `A[:, :, i]` separately, fit over the first two dimensions together.
-The last line checks the standard deviation of each slice.
-
 ```@example Normalization
 using Random
 Random.seed!(1)
@@ -265,8 +263,11 @@ For a single statistic, use `nansafe(mean)(x)`.
 If your data contain `missing`, convert those entries first with `coalesce.(x, NaN)`.
 
 `NaNSafe` works with all the methods above except `UnitEnergy`.
-For columnwise fits, remove columns containing only `NaN` before using `MinMax`, `MinMaxClip`, `HalfZScore`, `Robust`, or `Mixed`.
-These methods fail on the empty column. If all remaining values are equal, `NaNSafe{MinMaxClip}` maps a `NaN` to 0.
+Before fitting each column separately, remove columns containing only `NaN`.
+`MinMax`, `MinMaxClip`, `HalfZScore`, `Robust`, and `Mixed` need at least one value to estimate an extremum or quantile.
+
+If you need to distinguish missing values from zeros, keep a copy of `isnan.(x)`.
+When the remaining values are all equal, `NaNSafe{MinMaxClip}` maps a `NaN` to 0.
 
 ### Outliers
 
@@ -280,14 +281,14 @@ normalize(x, N)
 ```
 
 With `NaNSafe` on the outside, the median is computed from the four finite values.
-Keep the modifiers in this order. To refit a nested normalization, use `fit`, since `fit!` fails with nested modifiers.
+Use `fit` for subsequent fits as well, since `fit!` fails with nested modifiers.
 
-`Mixed` uses the same estimators as `Robust` unless the interquartile range is zero.
-In that case `Mixed` uses the mean and standard deviation.
+If many values are equal, the interquartile range can be zero.
+In this case `Mixed` uses the mean and standard deviation. Otherwise it gives the same estimates as `Robust`.
 With Makie loaded, qualify the name as `Normalization.Mixed`.
 
-Both modifiers apply to `ZScore`, `Sigmoid`, `Center`, and `OutlierSuppress`.
-Other methods give a `MethodError`. In version 0.9.3, convert `Float32` data with `Float64.(x)` first, except for `Center`.
+Use either modifier with `ZScore`, `Sigmoid`, `Center`, or `OutlierSuppress`. Other methods give a `MethodError`.
+For `Float32` data in version 0.9.3, convert the values with `Float64.(x)` before fitting. Only `Center` works in single precision with these modifiers.
 
 ## Extensions
 
@@ -296,18 +297,25 @@ Other methods give a `MethodError`. In version 0.9.3, convert `Float32` data wit
 With `DimensionalData` loaded, `UnitEnergy` includes the sampling period ``\Delta t`` in the energy ``\sum x^2 \Delta t`` of a regular series.
 For a matrix with one variable per column, specify `dims = 1`, since the default ignores the sampling period.
 
-In version 0.9.3, `UnitEnergy` can fail for negative values or for units on the time axis alone.
-In either case, use `x ./ sqrt.(sum(abs2, x; dims = 1) .* samplingperiod(x))` with `TimeseriesTools`.
+For a signal with negative values or with units on the time axis alone, compute the energy directly.
+In these cases `UnitEnergy` can fail in version 0.9.3.
+With `TimeseriesTools` loaded, the normalized series is `x ./ sqrt.(sum(abs2, x; dims = 1) .* samplingperiod(x))`.
 
 ### Units
 
-Load `Unitful` to use `fit` and `normalize` on arrays of quantities. Both operations need at least five values to infer the units.
+Load `Unitful` to fit a normalization to measurements with units.
+Both `fit` and `normalize` need at least five values to infer the units.
 For voltages, `ZScore` fits a mean and standard deviation in volts and returns dimensionless values.
 Use `normalize` here, since `normalize!` cannot store the result in the original array.
 `Center` preserves the units.
 
-Strip units with `ustrip.(X)` before fitting `HalfZScore` or applying `NaNSafe` directly to `ZScore`, `Sigmoid`, or `OutlierSuppress`.
-Also strip units before fitting if you need to invert `Center`, `NaNSafe{MinMax}`, or `NaNSafe{UnitPower}`.
+For methods that fail on quantities, fit the normalization to `ustrip.(X)`.
+Keep the original unit if you need to restore it after `denormalize`.
+
+| Operation requiring plain numbers | Normalization |
+|:---|:---|
+| Fitting | `HalfZScore`, `NaNSafe{ZScore}`, `NaNSafe{Sigmoid}`, `NaNSafe{OutlierSuppress}` |
+| Inverting a fitted transformation | `Center`, `NaNSafe{MinMax}`, `NaNSafe{UnitPower}` |
 
 ### Data frames
 

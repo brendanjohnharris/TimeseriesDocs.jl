@@ -7,7 +7,7 @@ CurrentModule = TimeseriesTools
 ## Autocorrelation
 
 The autocorrelation measures how closely a series resembles a copy delayed by a given time, or *lag*.
-Here we calculate the autocorrelation of a 1 Hz oscillation in noise.
+The signal contains a 1 Hz oscillation in noise.
 
 ```@example stats
 using TimeseriesTools, Autocorrelations, Random
@@ -39,7 +39,7 @@ Both functions take one regularly sampled series at a time. For values with unit
 ### First zero crossing
 
 Load [TimeseriesFeatures](https://github.com/brendanjohnharris/TimeseriesFeatures.jl) to estimate the lag at which the autocorrelation first crosses zero.
-Use values without units here too.
+For a series with units, remove them with `ustripall` before estimating the crossing.
 
 ```@example stats
 using TimeseriesFeatures

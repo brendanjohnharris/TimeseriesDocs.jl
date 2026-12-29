@@ -5,7 +5,7 @@ CurrentModule = TimeseriesToolsSurrogates
 # Surrogates
 
 A *surrogate* is a randomized copy of a recording that preserves selected properties.
-For example, comparing the maximum of a series with the maxima of surrogates with the same spectrum gives a range of peak heights to expect from the spectrum alone.
+For example, the samples can occur in a different order while the dominant frequency stays the same.
 
 [TimeseriesToolsSurrogates](https://github.com/brendanjohnharris/TimeseriesToolsSurrogates.jl) extends [TimeseriesSurrogates](https://github.com/JuliaDynamics/TimeseriesSurrogates.jl) to labeled arrays and spike trains.
 Install the package by URL.
@@ -73,7 +73,7 @@ relation(X) = round(cor(X[Var = 1], X[Var = 2]); digits = 2)
 relation(X), relation(Y), relation(Z)
 ```
 
-The correlation is 0.89 in both the original recording and the `MVFT` surrogate, and −0.01 in the independent surrogates.
+The correlation stays at about 0.89 in the `MVFT` surrogate and falls to nearly zero in the independent surrogates.
 Passing the entire matrix to `NDAAFT` would mix the channels, since the Fourier transform would also run along the channel axis.
 
 ## Testing a hypothesis
@@ -148,8 +148,10 @@ peaks = [maximum(sg()) for _ in 1:100]
 maximum(x), extrema(peaks)
 ```
 
-The maximum of `x` (4.51) lies within the range of the surrogate maxima (3.75 to 5.34).
-Each call overwrites the previous vector, so use `copy(sg())` if you need to keep an entire surrogate.
+The maximum of `x` (about 4.5) lies within the range of the surrogate maxima.
+Every `NDAAFT` surrogate would have the same maximum as `x`, since that method reorders the original samples.
+
+Each call to `sg()` overwrites the previous vector. Use `copy(sg())` if you need to keep an entire surrogate.
 
 ## Reference
 

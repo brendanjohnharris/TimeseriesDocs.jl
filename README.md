@@ -5,7 +5,7 @@ The [quick start](https://brendanjohnharris.github.io/TimeseriesDocs.jl/dev/quic
 
 ## Building the documentation locally
 
-Run both commands from the repository root.
+Use Julia 1.11 or later and run both commands from the repository root.
 
 ```sh
 julia --project=docs -e 'using Pkg; Pkg.instantiate()'
@@ -16,4 +16,4 @@ The first command installs the dependencies in [`docs/Project.toml`](docs/Projec
 The package sources point to `main`. If you have a `docs/Manifest.toml`, Julia uses the revisions recorded there.
 
 The second command runs the Documenter examples and builds the site in `docs/build/1/`.
-To preview the generated Markdown in `docs/build/.documenter/`, run `npm run docs:dev` from `docs/` after the build.
+For a local preview, install Node.js and npm. After the build, run `npm run docs:dev` from `docs/` to serve the Markdown in `docs/build/.documenter/`.

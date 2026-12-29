@@ -4,16 +4,17 @@ CurrentModule = TimeseriesBase
 
 # Dates
 
-The times of a series can be `Date` or `DateTime` values instead of numbers. You can then average the
-series by month or by year, while spectra and interpolation need the dates converted to numbers first.
+A `Date` or `DateTime` axis labels each sample by its calendar date.
+Use these labels to group measurements by month or year.
 
 ## A series with dates
 
-Give a range of dates as the times. The series below has a sample every 6 hours for one year, and repeats
-every day:
+The signal below has a daily oscillation with added noise.
+We sample the signal every six hours throughout 2024, starting at midnight on January 1.
 
 ```@example dates
-using TimeseriesTools, Dates, Statistics
+using TimeseriesTools, Dates, Statistics, Random
+Random.seed!(0)
 t = DateTime(2024, 1, 1):Hour(6):DateTime(2024, 12, 31, 18)
 n = length(t)
 cycle = sin.(2π .* (1:n) ./ 4)                # 4 samples per day
@@ -21,59 +22,55 @@ x = Timeseries(cycle .+ 0.1 .* randn(n), t)
 x isa DateTimeseries, x isa RegularTimeseries
 ```
 
-- The times can also be durations, such as `Hour(6)` (see [Dates and durations](#Dates-and-durations)).
-- With dates or durations as times, a series is a [`DateTimeseries`](@ref). If the times are a range, the series
-  is also a [`RegularTimeseries`](@ref).
+The dates form a range, so `x` is both a [`DateTimeseries`](@ref) and a [`RegularTimeseries`](@ref).
 
 ## Averages by month or year
 
-`groupby`, from `DimensionalData`, collects the samples that belong to the same month or year. Here, the
-mean for each month:
+`groupby` from DimensionalData groups samples by a function of the sample time.
+To compute monthly means, group by `month` and take the mean of each group.
 
 ```@example dates
 monthly = mean.(groupby(x, 𝑡 => month))
 ```
 
-`mean.(groupby(x, 𝑡 => year))` gives the yearly means. In a series of several years, `month` collects all
-Januaries in one group, while `yearmonth` keeps the years apart.
+If the series spans several years, `month` groups all Januaries together.
+Use `yearmonth` to keep the years separate, or `year` for annual means.
 
 ## Sampling period and rate
 
-[`samplingperiod`](@ref) and [`duration`](@ref) return a `Period`, such as `Hour(6)`. Divide a duration by
-`Day(1)` to get the number of days. [`samplingrate`](@ref) returns a rate per second, with a unit from
-`Unitful`:
+[`samplingperiod`](@ref) and [`duration`](@ref) return `Period` values.
+Divide a duration by `Day(1)` to express the result in days.
 
 ```@example dates
 samplingperiod(x), duration(x) / Day(1), samplingrate(x)
 ```
 
-- One sample every 6 hours is a sampling rate of `1/21600 s^-1`.
-- [`nyquist`](@ref) returns the Nyquist frequency, half the sampling rate, in the same unit.
-- Years, quarters, and months have no fixed length. If the sampling period is a `Year`, `Quarter`, or
-  `Month`, `samplingrate` and `nyquist` throw an error.
+The first and last samples are 365.75 days apart, since the recording ends at 18:00 on December 31.
+[`samplingrate`](@ref) gives the rate per second, here one sample every 21,600 s.
+[`nyquist`](@ref) gives half that rate in the same units.
+
+A `Month`, `Quarter`, or `Year` has no fixed number of seconds.
+Both functions throw an `ArgumentError` for these sampling periods.
 
 ## Windows
 
-[`buffer`](@ref) cuts a series into windows with the same number of samples. The label of each window is the
-mean of its times:
+Since the series starts at midnight and has four samples per day, [`buffer`](@ref) with a window of four samples gives one window per calendar day.
 
 ```@example dates
 daily = buffer(x, 4)      # 4 samples of 6 h: one window per day
 collect(times(daily)[1:3])
 ```
 
-The first window holds the samples at 0:00, 6:00, 12:00, and 18:00, so its label is 9:00.
+Each window is labeled 09:00, the mean of the sample times at midnight, 06:00, noon, and 18:00.
+[`window`](@ref) and [`coarsegrain`](@ref) also use the mean time, rounded to whole days for `Date` values.
+[`delayembed`](@ref) labels each row with the time of its last sample.
 
-- [`window`](@ref) and [`coarsegrain`](@ref) label their windows in the same way. If the times are `Date`
-  values, the labels are rounded to a whole day.
-- [`delayembed`](@ref) labels each row with the time of its last sample.
-- With dates, these functions need a sampling period of fixed length. On monthly, quarterly, or yearly data,
-  `buffer`, `window`, and `delayembed` throw a `MethodError`. Group such a series
-  [by calendar period](#Averages-by-month-or-year) instead.
+Use [calendar groups](#Averages-by-month-or-year) for monthly, quarterly, or yearly data.
+With these sampling periods, `buffer`, `window`, and `delayembed` can throw a `MethodError`.
 
 ## Slightly irregular times
 
-If the recorded times are a little off, the series is not regular:
+Here we shift each sample time by a random amount of up to 200 ms, leaving the measurements unchanged.
 
 ```@example dates
 jitter = Millisecond.(rand(-200:200, n))
@@ -81,30 +78,29 @@ z = Timeseries(parent(x), collect(t) .+ jitter)   # off by up to 0.2 s
 z isa RegularTimeseries
 ```
 
-[`regularize`](@ref) replaces such times by a regular grid. The keyword `atol` sets the largest deviation to
-accept, here one second:
+The perturbed times no longer form a range.
+[`regularize`](@ref) fits a regular grid by least squares and checks the distance of each time from the grid.
+For dates the default tolerance is zero.
+To allow deviations of up to one second, set `atol = Second(1)`.
 
 ```@example dates
 r = regularize(z; atol = Second(1))
 r isa RegularTimeseries
 ```
 
+The fit uses all the sample times, so the first time can fall a few milliseconds before or after midnight.
+
 ```@example dates
 collect(times(r)[1:2])     # 6 hours apart
 ```
 
-- The grid is fitted to all times by least squares, so it need not pass through the first one. Here, the grid
-  can start a few milliseconds before or after midnight.
-- Dates are whole numbers of milliseconds or days, without rounding errors. The default of `atol` is
-  therefore zero for dates, which accepts no deviation at all.
-- The older functions `rectify`, `rectifytime`, and `matchdim` do not accept dates. The error message points
-  to `regularize`.
+The fitted times are again six hours apart.
+Use `regularize` for dates, since `rectify`, `rectifytime`, and `matchdim` reject date axes.
 
 ## Spectra and interpolation
 
-Spectra, wavelet transforms, and interpolation throw a `MethodError` on an axis of dates. With
-[`relabel`](@ref) (new in version 0.3.1 of `TimeseriesBase`), replace the dates by the time since the first
-sample, here in days:
+For spectral analysis or interpolation, replace the dates with elapsed time on a numeric axis.
+Here [`relabel`](arrays.md#New-labels) gives the time in days since the first sample.
 
 ```@example dates
 days = range(0; step = samplingperiod(x) / Day(1), length = n)
@@ -113,21 +109,24 @@ S = powerspectrum(h, 1 / 28)      # averaged over 28-day windows
 freqs(S)[argmax(S)]               # one cycle per day
 ```
 
+The [power spectrum](../analysis/spectra.md) peaks at one cycle per day, the frequency of the original oscillation.
+Use the same conversion before computing a wavelet transform.
+
 ## Dates and durations
 
-A date is a point in the calendar, while a duration, stored as a `Period` such as `Hour(6)`, is the time that
-has passed since some start. A few functions treat the two differently:
+A [`DateTimeseries`](@ref) can also have durations, such as `Hour(6)`, on the time axis.
+For example, `regularize(x; zero = true)` converts the dates to elapsed times starting at zero.
 
-- [`stitch`](@ref) joins series end to end. With dates, the result continues the calendar from the start of the
-  first series. With numbers or durations, the new times start one sampling period after zero.
-- [`regularize`](@ref) with `zero = true` lets the times start at zero, so the result has durations even if
-  the input has dates.
-- Saving to a `.tsv` file writes dates in the ISO 8601 format and durations as plain numbers. The header of
-  the file holds the type, so [`loadtimeseries`](@ref) returns the original dates or durations (see
-  [Saving and loading](io.md)).
+When joining series with [`stitch`](@ref), a calendar axis starts on the first date of the first series.
+With numbers or durations, the joined series starts one sampling period after zero.
 
-`Dates.Time` (a time of day) and times that mix several `Period` types are not supported. You can make a
-series from either, but [`regularize`](@ref) and saving to `.tsv` throw an `ArgumentError`.
+[Text files](io.md#Text-files) store dates in ISO 8601 format and durations as counts.
+`loadtimeseries` restores the type recorded in the header.
+
+!!! note
+    `Dates.Time` represents a time of day and wraps at midnight.
+    Use `DateTime` for instants and a single `Period` type for durations.
+    Both `regularize` and `savetimeseries` for `.tsv` throw an `ArgumentError` for `Dates.Time` or mixed period types.
 
 ## Reference
 

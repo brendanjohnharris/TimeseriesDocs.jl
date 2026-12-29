@@ -4,20 +4,11 @@ CurrentModule = TimeseriesTools
 
 # Resampling and missing data
 
-Each of these functions needs another package, which you load with `using`:
-
-| Task | Function | Package |
-|:---|:---|:---|
-| Move a series to new time points | [`resample`](@ref) | `DataInterpolations` |
-| Increase the sampling rate | [`upsample`](@ref) | `DataInterpolations` |
-| Reduce the sampling rate | [`downsample`](@ref) | `DSP` |
-| Fill missing values | [`impute`](@ref) | `DataInterpolations` |
-| Evaluate a series between its samples | [`interpolate`](@ref) | `DataInterpolations` |
-
 ## New time points
 
-`resample` fits a smooth curve through the samples and evaluates it at new time points, given as a
-sampling period or as a vector of times. `upsample` multiplies the sampling rate by a factor.
+[`resample`](@ref) fits a curve through the samples of a time series and evaluates the curve at new times.
+With `DataInterpolations` loaded, specify either a sampling period or a vector of times.
+To increase the sampling rate by a fixed factor, use [`upsample`](@ref).
 
 ```@example interp
 using TimeseriesTools, DataInterpolations
@@ -28,6 +19,9 @@ y2 = resample(x, [0.3, 2.7, 9.9])     # samples at these times
 y3 = upsample(x, 4)                   # 4 times the sampling rate
 samplingperiod(y1), times(y2), samplingperiod(y3)
 ```
+
+The original samples are 0.25 s apart. The new spacing is 0.1 s in `y1` and 0.0625 s in `y3`.
+Plot `y3` as a curve through the original samples, with crosses at the three times specified for `y2`.
 
 ```@example interp
 using CairoMakie, TimeseriesMakie
@@ -41,42 +35,45 @@ axislegend(ax)
 fig
 ```
 
-- The input can be irregular, so `resample(x, 0.1)` also puts an irregular series on a regular
-  grid.
-- Each variable of a multivariate series is resampled separately.
-- `resample` and `upsample` drop the name and the metadata of a series. Copy them to the result `y` with
-  `rebuild(y; name = name(x), metadata = metadata(x))`.
-- The units of the values are kept. New time points and sampling periods can have another unit of time:
-  `resample(x, 100u"ms")` works for a series in seconds.
-- Time points outside the series are extrapolated, which is rarely accurate.
-- The default curve is an Akima spline. To use another, add its type from `DataInterpolations`:
-  `resample(x, 0.1, LinearInterpolation)`. `ConstantInterpolation`, `QuadraticSpline`, and
-  `CubicSpline` work too.
-- For a B-spline, pass the degree and the rule for placing the knots, the points where the pieces join.
-  With `DataInterpolations` 10, use `resample(x, 0.1, BSplineInterpolation, 3, :Average)`.
-- `interpolate`, `resample`, `upsample`, and `impute` also accept a function of the values and times,
-  such as `PCHIPInterpolation`. For a cubic Hermite spline, supply the slope at each sample in `du`
-  and pass `(u, t; kwargs...) -> CubicHermiteSpline(du, u, t; kwargs...)` to `resample`.
-- `DSP` exports another `resample`. With both packages loaded, write `TimeseriesTools.resample`
-  (see [Names exported twice](../extensions.md#Names-exported-twice)).
+The crosses lie on the same curve, an Akima spline by default.
+For a multivariate series, `resample` fits a separate spline to each variable.
+The input times can be irregular as long as they are in increasing order.
 
-`interpolate` returns the curve itself, to evaluate at any time:
+Use [`interpolate`](@ref) to evaluate the spline at individual times.
+Here we give the series units of volts and seconds.
 
 ```@example interp
-curve = interpolate(x)
-curve(5.1)
+using Unitful
+voltage = Timeseries(parent(x) * u"V", t * u"s")
+curve = interpolate(voltage)
+curve(5.1), curve(5100u"ms")
 ```
 
-If the series has units, the curve still takes and returns plain numbers, in the same units.
+Both calls give the voltage at 5.1 s as a plain number.
+The spline converts times with units to seconds and interprets plain numbers as seconds.
+
+`resample` and `upsample` retain the voltage units.
+A new sampling period can also have units, e.g., `resample(voltage, 100u"ms")`.
+To restore the name and metadata of `x` on a result `y`, use `rebuild(y; name = name(x), metadata = metadata(x))`.
+
+### Choice of interpolant
+
+For straight lines between samples, use `resample(x, 0.1, LinearInterpolation)`.
+The third argument can be an interpolation type or function from `DataInterpolations`, such as `CubicSpline` or `PCHIPInterpolation`.
+`interpolate`, `upsample`, and `impute` accept the same choices.
+
+For a B-spline, specify the degree and the rule for placing the knots where the pieces join.
+With `DataInterpolations` 10, use `resample(x, 0.1, BSplineInterpolation, 3, :Average)`.
+For a cubic Hermite spline with known slopes `du`, pass `(u, t; kwargs...) -> CubicHermiteSpline(du, u, t; kwargs...)` as the third argument.
 
 ## Lower sampling rates
 
-A series sampled at 100 Hz can only represent frequencies up to 50 Hz, its Nyquist frequency.
-Dropping samples does not remove faster components, but makes them look like slower ones, which is
-called aliasing. `downsample` first filters the faster components out, and then keeps every `n`-th
-sample. Components just above the new Nyquist frequency are weakened rather than removed.
+Taking every tenth sample of a 1 kHz recording reduces the sampling rate to 100 Hz.
+At this rate, samples of a 130 Hz tone are indistinguishable from samples of a 30 Hz tone.
+This effect is called *aliasing*.
 
-This example reduces a series with tones at 3 Hz and 130 Hz from 1 kHz to 100 Hz:
+Load `DSP` to use [`downsample`](@ref), which applies a low-pass filter before taking every tenth sample.
+To simulate sampling at the lower rate without filtering, set `antialias = false`.
 
 ```@example down
 using TimeseriesTools, DSP
@@ -87,7 +84,7 @@ z = downsample(x, 10; antialias = false)   # only keep 1 in 10
 samplingrate(x), samplingrate(y)
 ```
 
-Without the filter, the 130 Hz tone turns up at 30 Hz, where it looks like a real 30 Hz tone:
+Both series have a sampling rate of 100 Hz. Compare their spectra at 3 and 30 Hz.
 
 ```@example down
 using CairoMakie, TimeseriesMakie
@@ -101,45 +98,66 @@ axislegend(ax)
 fig
 ```
 
-Set `antialias = false` only to imitate a recording made at the lower rate. Resampling to a
-coarser grid with `resample`, or indexing with `x[1:10:end]`, does not filter either.
+Both spectra have a peak at 3 Hz.
+Without filtering (dashed line), the peak at 30 Hz is equally high.
+The filter suppresses frequencies above half the new sampling rate (the Nyquist frequency, 50 Hz here), leaving a much smaller peak at 30 Hz.
 
-`downsample` takes only whole numbers. To go from 250 Hz to 100 Hz, double the rate first:
-`downsample(upsample(x, 2), 5)`.
+Neither `x[1:10:end]` nor `resample` on a coarser grid applies this filter.
+Since [`DSP` also exports `resample`](../extensions.md#Names-exported-twice), write `TimeseriesTools.resample` when both packages are loaded.
+
+`downsample` takes a positive integer factor.
+To go from 250 Hz to 100 Hz, double the sampling rate first, then divide by five with `downsample(upsample(x, 2), 5)`.
 
 ## Missing values
 
-Fill gaps before anything else, since a filter or a spectrum spreads a single `NaN` to the whole result.
-`impute` fills `NaN`, `nothing`, and `missing` by interpolating over time:
+A single `NaN` can invalidate a whole spectrum.
+With `DataInterpolations` loaded, [`impute`](@ref) fills gaps in each variable by interpolating across `NaN`, `nothing`, and `missing`.
+If the times themselves are missing, use `resample` to restore a regular grid.
 
 ```@example interp
+using TimeseriesTools, DataInterpolations
 t = 0:0.1:9.9
 v = sin.(t)
-v[30:35] .= NaN
+v[30:38] .= NaN
+v[60:63] .= NaN
 g = Timeseries(v, t)
 h = impute(g)
 count(isnan, g), count(isnan, h)
 ```
 
-`replace` lists what counts as missing: values, such as `-999`, or types, such as `Missing`:
+All 13 missing values have been replaced. Use their positions in `g` to mark the interpolated values in `h`.
 
-```julia
-impute(g; replace = [NaN, -999])
+```@example interp
+using CairoMakie, TimeseriesMakie
+gaps = isnan.(parent(g))
+fig = Figure()
+ax = Axis(fig[1, 1])
+lines!(ax, h; color = (:gray, 0.6), label = "impute")
+scatter!(ax, g; markersize = 7, label = "data")
+scatter!(ax, collect(times(g))[gaps], parent(h)[gaps];
+         color = :crimson, marker = :xcross, label = "filled")
+axislegend(ax; position = :lb)
+fig
 ```
 
-- Each variable of a multivariate series is filled separately.
-- The default curve is an Akima spline, which can overshoot in a noisy series.
-  `impute(g, LinearInterpolation)` draws a straight line across each gap instead.
-- `impute` fills values, not times. If whole samples are missing, so that the times have gaps, put the series
-  back on a regular grid with `resample`.
-- Gaps at the start or end of a series are extrapolated, which is rarely accurate. To hold the nearest
-  value instead, pass `extrapolation = DataInterpolations.ExtrapolationType.Constant`.
+The red crosses follow the sine wave on either side of the trough.
+If the spline overshoots in a gap, use `impute(g, LinearInterpolation)`.
+
+You can specify the values or types that mark gaps with `replace`.
+For example, a file may use both `NaN` and −999 for missing values.
+
+```@example interp
+impute(g; replace = [NaN, -999])[30]
+```
+
+By default, `impute` and `resample` extrapolate beyond the first and last observations.
+To hold the nearest observed value at either end, pass `extrapolation = DataInterpolations.ExtrapolationType.Constant`.
 
 ## Several axes at once
 
-With `DataInterpolationsND` loaded, `resample`, `upsample`, and `interpolate` can treat all axes of
-an array together, for example time and position. Since `DSP` is loaded by now, `resample` needs the
-name of its package:
+Use `DataInterpolationsND` to interpolate along several axes together, such as time and position.
+The array must be complete, so fill gaps with `impute` first.
+To specify the new grid, pass a tuple with one vector of coordinates per axis.
 
 ```@example interp
 using DataInterpolationsND
@@ -150,16 +168,16 @@ Z = TimeseriesTools.resample(X, (0:0.1:5, 0:1:4),
 size(X), size(Y), size(Z)
 ```
 
-- The array must not have gaps. Fill them with `impute` first.
-- `LinearInterpolationDimension` and `ConstantInterpolationDimension` pass through the samples.
-  `BSplineInterpolationDimension` smooths them if its degree is above 1.
-- A tuple gives one interpolation per axis, for example with different knots. All of them must have
-  the same type; a mixed tuple throws an `ArgumentError`.
+`upsample` halves the spacing along both axes in `Y`.
+In `Z`, the time axis has more samples and the position axis has fewer.
 
-With `NaturalNeighbours` loaded, `interpolate` also accepts a matrix, and fits a natural-neighbor
-(Sibson) interpolant to both axes together. It returns the interpolant and the scaling of each
-axis, and evaluation needs both. `NaturalNeighbours` exports another `interpolate`, so write the
-package name:
+`LinearInterpolationDimension` and `ConstantInterpolationDimension` reproduce the samples.
+`BSplineInterpolationDimension` smooths the data for degrees above one.
+You can specify different knots for each axis in a tuple, but mixing interpolation types throws an `ArgumentError`.
+
+For natural-neighbor interpolation of a matrix, load `NaturalNeighbours`.
+Both packages export `interpolate`. `TimeseriesTools.interpolate` returns the interpolant and the scaling of the axes (`N`).
+Pass `N` back when evaluating the interpolant.
 
 ```julia
 using NaturalNeighbours

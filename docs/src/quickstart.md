@@ -4,98 +4,82 @@ CurrentModule = TimeseriesTools
 
 # Quick start
 
-On this page, you install the packages, plot a first time series, and compute a power spectrum.
+A time series stores the measurements and their times in one array.
+In this example the voltage is the sum of two tones, each of which produces a peak in the power spectrum.
 
 ## Installation
 
-`TimeseriesTools` contains the data type and the analysis functions. `TimeseriesMakie` adds the plots. To
-draw them, you also need a Makie backend, such as `CairoMakie`. `Unitful` supplies the units.
+Run these commands in Julia 1.11 or later.
 
 ```julia
 using Pkg
 Pkg.add(["TimeseriesTools", "TimeseriesMakie", "CairoMakie", "Unitful"])
 ```
 
-`TimeseriesTools` and `TimeseriesMakie` need Julia 1.11 or later. On Julia 1.10, `Pkg.add` installs
-`TimeseriesTools` 0.8, an older version without `resample`, `impute`, and `downsample`.
+`TimeseriesTools` provides the time-series methods. Load `Unitful` to attach units to the measurements.
+For the plots, load [TimeseriesMakie](TimeseriesMakie/index.md) with a Makie backend such as `CairoMakie`.
+
+```@example quickstart
+using TimeseriesTools, Unitful
+using TimeseriesMakie, CairoMakie
+```
 
 ## A first time series
 
-Make a series with [`Timeseries`](@ref). The values come first, then the time points. A name is
-optional:
+The recording lasts 10 s, with one sample every 0.01 s.
+We add a 12 Hz tone to a 3 Hz tone with a larger amplitude.
 
 ```@example quickstart
-using TimeseriesTools, TimeseriesMakie, CairoMakie
-
-t = 0:0.01:1
-x = Timeseries(sin.(2π .* t), t; name = "sine")
+t = 0:0.01:10
+voltage = sin.(2π * 3 .* t) .+ 0.3 .* sin.(2π * 12 .* t)
+nothing # hide
 ```
 
-The result is a labeled vector, with a time point for each value. The one dimension of the vector is
-time, written [`𝑡`](@ref). [`times`](@ref) returns the time points, and [`samplingrate`](@ref) the number
-of samples per unit of time:
+[`Timeseries`](@ref) takes the values first and the sample times second.
+The [units](TimeseriesTools/base/unitful.md) and the name are optional.
+
+```@example quickstart
+x = Timeseries(voltage * u"V", t * u"s"; name = "Voltage")
+```
+
+The result is a vector with one dimension, time (`𝑡`).
+Use [`times`](@ref) to retrieve the sample times and [`samplingrate`](@ref) to find the number of samples per second.
 
 ```@example quickstart
 times(x)[1:3], samplingrate(x)
 ```
 
-With `TimeseriesMakie` loaded, `plot` chooses the type of plot: `lines` for a series, and `heatmap` for
-a matrix. The name of the series appears in the legend and on the axis:
+The sampling rate is 100 Hz, written as `100.0 s⁻¹`.
+
+## Plotting
+
+`plot` reads the times from the series. To include both ends of the first second, select the first 101 samples.
+If you are working in a terminal, you can save the plot with `save("voltage.png", plot(x[1:101]))`.
 
 ```@example quickstart
-plot(x)
+plot(x[1:101])
 ```
+
+The time axis is in deciseconds (`ds`), so 10 ds is one second.
+The 3 Hz tone completes three cycles in that second. The smaller ripples come from the 12 Hz tone.
 
 ## A power spectrum
 
-A power spectrum shows how much each frequency contributes to a series. The example series is brown
-noise, whose power falls as ``1/f^2``, with a time axis in seconds and values in volts:
+A [power spectrum](TimeseriesTools/analysis/spectra.md) separates the two tones by frequency.
+For the full 10 s recording, we choose a frequency spacing of 0.5 Hz.
+Pass the spacing as the second argument to [`powerspectrum`](@ref).
 
 ```@example quickstart
-using Unitful
-using Random; Random.seed!(1) # hide
-
-t = range(0, 100; step = 0.005) * u"s"    # 100 s at 200 Hz
-x = colorednoise(t; α = 2.0) * u"V"       # α = 2: brown noise
-plot(x[1:2000]; label = "brown noise")    # the first 10 s
+S = powerspectrum(x, 0.5u"Hz")
+freqs(S)[1:3], unit(eltype(S))
 ```
 
-[`powerspectrum`](@ref) computes the spectrum, here in ``\mathrm{V^2/Hz}``. The second argument is the
-lowest frequency to resolve, here 0.1 Hz. `plotspectrum`, from `TimeseriesMakie`, sets logarithmic axes
-and reads the labels from the units:
+The first three frequencies are 0, 0.5, and 1 Hz. Each value in `S` is a power spectral density, with units of `s V²` or equivalently `V²/Hz`.
+
+`plotspectrum` uses logarithmic axes. To read the frequencies of the two peaks, include ticks at 3 and 12 Hz.
 
 ```@example quickstart
-S = powerspectrum(x, 0.1u"Hz")
-plotspectrum(S)
+plotspectrum(S; axis = (; xticks = [1, 3, 6, 12, 24, 48]))
 ```
 
-The spectrum is another labeled array, with a frequency for each value:
-
-```@example quickstart
-freqs(S)[1:3], unit(eltype(S))      # s V² is the same unit as V²/Hz
-```
-
-## Units
-
-Units are optional. If your series has units:
-
-- The units carry over to filtered and resampled series, to spectra, and to line plots.
-- Give frequencies, time points, and sampling periods a unit too. Any unit of the same kind
-  works, such as `4u"ms"` for a series in seconds.
-- Some functions need plain numbers, which `ustripall(x)` returns. Examples are [`logsample`](@ref),
-  [MAPPLE fits](TimeseriesTools/analysis/peaks.md) of a spectrum,
-  [wavelet spectrograms](TimeseriesTools/analysis/spectra.md#Wavelet-spectrograms), and
-  [autocorrelations](TimeseriesTools/analysis/stats.md#Autocorrelation).
-
-## Next pages
-
-- [Tutorial](TimeseriesTools/tutorial.md): one longer example, with resampling and filtering.
-- [Files from other programs](TimeseriesTools/base/io.md#Files-from-other-programs): read your own
-  recordings from a `.csv` file.
-- [Feature extraction](TimeseriesTools/analysis/features.md): turn a set of time series into a table of
-  features, and classify the series.
-- [Building feature sets](TimeseriesTools/analysis/featuresets.md): choose features by name or keyword,
-  and add your own.
-- [Time series](TimeseriesTools/base/timeseries.md): the types of time series, which decide how the
-  analysis functions treat a series.
-- [Recipes](TimeseriesMakie/recipes.md): every plot of `TimeseriesMakie`, with an example.
+The larger peak at 3 Hz corresponds to the slower oscillation. The smaller peak at 12 Hz corresponds to the ripples in the voltage trace.

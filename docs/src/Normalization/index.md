@@ -1,7 +1,100 @@
+# [Normalization.jl](https://github.com/brendanjohnharris/Normalization.jl)
 
+`Normalization` fits a transformation to an array.
+For example, you can express a new measurement in standard deviations from the mean of an earlier recording.
 
-```@setup Normalization
-using Normalization
+## Installation
+
+[`TimeseriesTools`](../TimeseriesTools/index.md) re-exports `Normalization`. To install `Normalization` separately, use Julia's package manager.
+
+```julia
+using Pkg
+Pkg.add("Normalization")
+```
+
+## Normalizing an array
+
+The columns of `X` contain measurements of two variables.
+To standardize each column separately, calculate z-scores along the first dimension, down the rows.
+
+```@example Normalization
+using Normalization, Statistics
+X = [1.0 10
+     2.0 20
+     3.0 30]
+normalize(X, ZScore; dims = 1)
+```
+
+Both columns give the same z-scores, although the values in the second are ten times as large.
+Each column has its own mean and standard deviation. To retain these parameters, fit the transformation with `fit`.
+
+```@example Normalization
+N = fit(ZScore, X; dims = 1)
+params(N)
+```
+
+The first array contains the column means and the second contains the standard deviations.
+The fitted transformation `N` can also recover the original values.
+
+```@example Normalization
+Y = normalize(X, N)
+denormalize(Y, N) ≈ X
+```
+
+To overwrite the input array, use `normalize!(X, N)` or `denormalize!(Y, N)`.
+
+### New data
+
+For two new measurements of each variable, apply the same `N` without refitting.
+
+```@example Normalization
+Xnew = [4.0 30
+        5.0 50]
+normalize(Xnew, N)
+```
+
+The value 30 in the second column still lies one standard deviation above the original mean.
+If you have separate training and test sets, estimate the parameters from the training set alone and apply the same transformation to both.
+
+### Choice of dimensions
+
+By default, `fit` estimates one set of parameters for the whole array (`dims = nothing`).
+To standardize each slice `A[:, :, i]` separately, fit over the first two dimensions together.
+The last line checks the standard deviation of each slice.
+
+```@example Normalization
+using Random
+Random.seed!(1)
+A = rand(100, 100, 10)
+normalize!(A, ZScore; dims = [1, 2])
+all(std(A; dims = [1, 2]) .≈ 1)
+```
+
+For a [labeled array](#Labeled-arrays), use `dimnum` to find the dimension number, e.g., `dims = dimnum(ts, 𝑡)` for time in a series `ts`.
+
+### Number types
+
+For a numeric array, `normalize` preserves the input element type.
+Convert integers with `float.(X)` first so the result can hold fractional values.
+You can specify the parameter type separately, as in `fit(ZScore{Float32}, X)`.
+
+## Methods
+
+The plots compare the transformations on the same sample. Each point pairs an input with its normalized value.
+The distributions above and to the right show the input and output, respectively.
+
+```@example Normalization
+Random.seed!(0)
+x = 1.25 .* randn(100) .+ 0.5
+nothing # hide
+```
+
+In the formulas, ``\mu`` and ``\sigma`` denote the sample mean and standard deviation.
+To reproduce a figure, define `normviz` below and call `normviz(x, y)` after computing `y` in the corresponding tab. For `OutlierSuppress`, use `normviz(xs, y)`.
+
+::: details Plotting function
+
+```@example Normalization
 using CairoMakie
 
 function normviz(x, y)
@@ -30,332 +123,196 @@ function normviz(x, y)
 
     return fig
 end
+nothing # hide
 ```
 
-# [Normalization.jl](https://www.github.com/brendanjohnharris/Normalization.jl)
-
-`Normalization` rescales an array along any combination of its dimensions, for example to z-scores or to
-the range from 0 to 1. The parameters, such as the mean, are kept, so you can undo the normalization later,
-or apply it to new data.
-
-## Installation
-
-```julia
-using Pkg
-Pkg.add("Normalization")
-using Normalization, Statistics     # mean and std are used below
-```
-
-`using TimeseriesTools` also loads `Normalization`, but not `Statistics`.
-
-## Normalizing an array
-
-A z-score is a value minus the mean, divided by the standard deviation. This example turns each column of a
-matrix into z-scores, and then recovers the original values:
-
-```julia
-X = randn(100, 10)               # one variable per column
-N = fit(ZScore, X; dims = 1)     # mean and standard deviation per column
-Y = normalize(X, N)              # mean 0 and standard deviation 1
-Z = denormalize(Y, N)
-Z ≈ X                            # true
-```
-
-`N` holds the parameters that `fit` computes. If you do not need them later, normalize in one step:
-
-```julia
-Y = normalize(X, ZScore; dims = 1)
-```
-
-`normalize` and `denormalize` return a new array. `normalize!(X, N)` and `denormalize!(Y, N)` overwrite the
-array instead.
-
-### New data
-
-A fitted normalization also applies to other data. For example, normalize a test set with the parameters
-of the training set:
-
-```julia
-train, test = X[1:80, :], X[81:end, :]
-N = fit(ZScore, train; dims = 1)
-normalize(train, N), normalize(test, N)
-```
-
-### Choice of dimensions
-
-`dims` lists the dimensions that share one set of parameters:
-
-| `dims` | Parameters |
-|:---|:---|
-| `nothing` (default) | one set for the whole array |
-| `1` | one set per column of a matrix, for one channel or feature per column |
-| `[1, 2]` | one set per slice `X[:, :, i]` of a three-dimensional array |
-
-This example normalizes each slice of a three-dimensional array:
-
-```julia
-X = rand(100, 100, 10)
-N = fit(ZScore, X; dims = [1, 2])
-normalize!(X, N)
-all(std(X; dims = [1, 2]) .≈ 1)     # true
-```
-
-For a labeled array, get the number of a dimension from its name: `dims = dimnum(X, 𝑡)`.
-
-### Number types
-
-- The output takes the element type of `X`. The parameters do too, unless you set another type:
-  `fit(ZScore{Float32}, X)`.
-- An array of integers cannot hold the normalized values, so convert it first:
-  `normalize(float.(X), ZScore)`.
-
-## Methods
-
-To use another method, write its name in place of `ZScore`:
-
-| Method | Output | Invertible |
-|:---|:---|:---|
-| `ZScore` | mean 0 and standard deviation 1 | yes |
-| `Sigmoid` | between 0 and 1: a sigmoid function of the z-score | yes |
-| `MinMax` | from 0 (the minimum) to 1 (the maximum) | yes |
-| `MinMaxClip` | as `MinMax`, with values outside the fitted range clipped to 0 or 1 | no |
-| `Center` | mean 0 | yes |
-| `UnitEnergy` | sum of squares 1 (unit energy) | yes |
-| `UnitPower` | mean of squares 1 (unit average power) | yes |
-| `HalfZScore` | minimum 0, and the standard deviation of a half-normal distribution | yes |
-| `OutlierSuppress` | clipped at 5 standard deviations from the mean | no |
-
-- If all values are equal, as in a flat channel, the range and the standard deviation are zero. `ZScore`,
-  `Sigmoid`, `MinMax`, and `HalfZScore` then return only `NaN`, and `MinMaxClip` returns 1/2. New data,
-  normalized with the same parameters, can become `Inf`.
-- `MinMaxClip` and `OutlierSuppress` clip values, so they are not invertible, and `denormalize` throws an
-  error.
-
-The tabs show the formula and an example of each method. Each figure shows the output against the input,
-with the distribution of both.
+:::
 
 :::tabs
 
 == ZScore
 
-Subtracts the mean, and divides by the standard deviation. Also called standardization.
+Subtract the mean and divide by the standard deviation.
 
 $$\frac{x - \mu}{\sigma}$$
 
 ```@example Normalization
-x = 1.5 .* randn(100) .+ 0.5
-N = fit(ZScore, x)
-y = normalize(x, N)
+y = normalize(x, ZScore)
 normviz(x, y) # hide
 ```
 
 == Sigmoid
 
-Maps to the interval ``(0, 1)`` with a sigmoid function.
+A sigmoid maps a z-score of zero to 0.5. The output approaches 0 and 1 at the two extremes.
 
-$$\left[1 + \exp(-\frac{x-\mu}{\sigma})\right]^{-1}$$
+$$\left[1 + \exp\left(-\frac{x-\mu}{\sigma}\right)\right]^{-1}$$
 
 ```@example Normalization
-x = 1.25 .* randn(100) .+ 1.0
-N = fit(Sigmoid, x)
-y = normalize(x, N)
+y = normalize(x, Sigmoid)
 normviz(x, y) # hide
 ```
 
 == MinMax
 
-Scales to the unit interval ``[0, 1]``.
+Map the minimum to 0 and the maximum to 1.
 
-$$\frac{x - \inf{x}}{\sup{x} - \inf{x}}$$
+$$\frac{x - \min x}{\max x - \min x}$$
 
 ```@example Normalization
-x = 1.25 .* randn(100) .+ 0.5
-N = fit(MinMax, x)
-y = normalize(x, N)
+y = normalize(x, MinMax)
 normviz(x, y) # hide
 ```
 
 == MinMaxClip
 
-As `MinMax`, but clips values outside the fitted range to ``[0, 1]``, and maps a constant input to ``1/2``
-instead of `NaN`.
+Here we fit `MinMaxClip` to the values between −1 and 1, then apply the transformation to the full sample.
 
-$$\min\left(\max\left(\frac{x - \inf{x}}{\sup{x} - \inf{x}}, 0\right), 1\right)$$
+$$\min\left(\max\left(\frac{x - \min x}{\max x - \min x}, 0\right), 1\right)$$
 
 ```@example Normalization
-x = 1.25 .* randn(100) .+ 0.5
-N = fit(MinMaxClip, x[1:50])     # the range of the first half
-y = normalize(x, N)              # clips values outside that range
+N = fit(MinMaxClip, x[abs.(x) .< 1])
+y = normalize(x, N)
 normviz(x, y) # hide
 ```
 
+The horizontal parts of the curve correspond to values outside the fitted range. All values below the fitted minimum map to 0, and all those above the maximum map to 1.
+
 == Center
 
-Subtracts the mean.
+Subtract the mean.
 
 $$x - \mu$$
 
 ```@example Normalization
-x = 1.25 .* randn(100) .+ 0.5
-N = fit(Center, x)
-y = normalize(x, N)
+y = normalize(x, Center)
 normviz(x, y) # hide
 ```
 
 == UnitEnergy
 
-Scales to unit energy.
+Scale the sum of squares to 1 for a plain array, where ``\Delta t = 1``.
+For a regularly sampled time series, see [Labeled arrays](#Labeled-arrays).
 
 $$\frac{x}{\sqrt{\sum x^2 \cdot \Delta t}}$$
 
-For a plain array, ``\Delta t = 1``. For a time series, see [Labeled arrays](#Labeled-arrays).
-
 ```@example Normalization
-x = 1.25 .* randn(100) .+ 0.5
-N = fit(UnitEnergy, x)
-y = normalize(x, N)
+y = normalize(x, UnitEnergy)
 normviz(x, y) # hide
 ```
 
-
 == UnitPower
 
-Scales to unit average power.
+Scale the mean square to 1.
 
 $$\frac{x}{\sqrt{\langle x^2 \rangle}}$$
 
 ```@example Normalization
-x = 1.25 .* randn(100) .+ 0.5
-N = fit(UnitPower, x)
-y = normalize(x, N)
+y = normalize(x, UnitPower)
 normviz(x, y) # hide
 ```
 
 == HalfZScore
 
-Subtracts the minimum, and scales to the standard deviation of a standard half-normal distribution.
+Shift the minimum to 0 and scale to the standard deviation of a standard half-normal distribution.
 
-$$\sqrt{1-2/\pi} \cdot \frac{x - \inf{x}}{\sigma}$$
+$$\sqrt{1-2/\pi} \cdot \frac{x - \min x}{\sigma}$$
 
 ```@example Normalization
-x = 1.25 .* randn(100) .+ 0.5
-N = fit(HalfZScore, x)
-y = normalize(x, N)
+y = normalize(x, HalfZScore)
 normviz(x, y) # hide
 ```
 
 == OutlierSuppress
 
-Clips values outside of $\mu \pm 5\sigma$.
+Clip values more than five standard deviations from the mean.
+Here we add one outlier to the sample before estimating the mean and standard deviation.
 
 $$\max(\min(x, \mu + 5\sigma), \mu - 5\sigma)$$
 
-An outlier also increases ``\sigma``, so the value 20 in this example is clipped to about 11.
-
 ```@example Normalization
-x = randn(100)
-x[end] = 20.0
-N = fit(OutlierSuppress, x)
-y = normalize(x, N)
-normviz(x, y) # hide
+xs = [x; 20.0]
+y = normalize(xs, OutlierSuppress)
+normviz(xs, y) # hide
 ```
+
+
+The point at 20 is clipped. The outlier also increases the standard deviation, raising the clipping threshold.
 
 :::
 
+`MinMaxClip` and `OutlierSuppress` lose the original values beyond the clipping thresholds.
+`denormalize` throws an error for either method.
+
+!!! note "Constant inputs"
+    For a constant column, `ZScore`, `Sigmoid`, `MinMax`, and `HalfZScore` give `NaN` because the standard deviation or range is zero.
+    Applying the fitted transformation to new data can give `Inf`.
+    `MinMaxClip` maps the constant to 0.5, smaller values to 0, and larger values to 1.
+
 ## Missing values and outliers
-
-If the data contain `NaN` values or outliers, wrap the method in a modifier, which changes how the
-parameters are computed:
-
-| Modifier | Parameters | Methods |
-|:---|:---|:---|
-| `NaNSafe` | from the values that are not `NaN` | all except `UnitEnergy` |
-| `Robust` | from the median and the interquartile range | `ZScore`, `Sigmoid`, `Center`, `OutlierSuppress` |
-| `Mixed` | as `Robust`, or from the mean and standard deviation if the interquartile range is 0 | the same four |
-
-Write the method in braces after the modifier. You can use the result wherever you can use a method:
-
-```julia
-N = fit(NaNSafe{ZScore}, X; dims = 1)
-Y = normalize(X, Robust{ZScore})
-```
 
 ### NaN values
 
-One `NaN` in the input makes the parameters `NaN`, and most methods then return `NaN` for every value that
-shares those parameters. With `NaNSafe`, each `NaN` stays in place, and the other values are normalized.
+One `NaN` makes the mean and standard deviation of an entire column `NaN`.
+The modifier `NaNSafe` excludes these values when fitting the transformation.
 
-- `MinMaxClip` is an exception: if all other values are equal, `NaNSafe{MinMaxClip}` returns 0 for a `NaN`.
-- If a column holds nothing but `NaN`, leave it out first. `NaNSafe` throws an error for such a column with
-  `MinMax`, `MinMaxClip`, `HalfZScore`, and `Robust`.
-- `missing` values are not handled. Convert them first, with `coalesce.(X, NaN)`.
-- `nansafe` makes a statistic ignore `NaN`s: `nansafe(mean)([1.0, NaN, 3.0])` returns `2.0`.
+```@example Normalization
+x = [1.0, 2.0, NaN, 3.0]
+normalize(x, NaNSafe{ZScore})
+```
+
+The missing entry remains `NaN` in the result.
+For a single statistic, use `nansafe(mean)(x)`.
+If your data contain `missing`, convert those entries first with `coalesce.(x, NaN)`.
+
+`NaNSafe` works with all the methods above except `UnitEnergy`.
+For columnwise fits, remove columns containing only `NaN` before using `MinMax`, `MinMaxClip`, `HalfZScore`, `Robust`, or `Mixed`.
+These methods fail on the empty column. If all remaining values are equal, `NaNSafe{MinMaxClip}` maps a `NaN` to 0.
 
 ### Outliers
 
-`Robust` replaces the mean with the median, and the standard deviation with `iqr / 1.35`, so that outliers
-have less influence. Here, `iqr` is the interquartile range: the width of the middle half of the values.
-
-- `Robust` and `Mixed` work only with the four methods that use the mean: `ZScore`, `Sigmoid`, `Center`, and
-  `OutlierSuppress`. With any other method, they throw a `MethodError`.
-- In version 0.9.3, `Robust` and `Mixed` throw a `MethodError` for `Float32` data, except with `Center`. Convert
-  the data first, with `Float64.(X)`.
-- Makie exports a different `Mixed`. If both packages are loaded, write `Normalization.Mixed`.
-
-### Combined modifiers
-
-You can nest modifiers, but `NaNSafe` must be the outer one. The input of this example has an outlier and a
-`NaN`:
+The value 50 in the following sample has a large effect on the mean.
+To reduce its influence, `Robust` replaces the mean with the median and the standard deviation with the interquartile range divided by 1.35.
 
 ```@example Normalization
-using Statistics
-x = randn(200)
-x[1] = 50.0
-x[2] = NaN
+x = [1.0, 2.0, NaN, 3.0, 50.0]
 N = fit(NaNSafe{Robust{ZScore}}, x)
-y = normalize(x, N)
-(median(filter(!isnan, y)), count(isnan, y))
+normalize(x, N)
 ```
 
-The output has a median of 0, and one `NaN` as before. With `fit(ZScore, x)`, both parameters would be
-`NaN`.
+With `NaNSafe` on the outside, the median is computed from the four finite values.
+Keep the modifiers in this order. To refit a nested normalization, use `fit`, since `fit!` fails with nested modifiers.
 
-To fit a nested normalization again, call `fit`, since `fit!` throws an error.
+`Mixed` uses the same estimators as `Robust` unless the interquartile range is zero.
+In that case `Mixed` uses the mean and standard deviation.
+With Makie loaded, qualify the name as `Normalization.Mixed`.
+
+Both modifiers apply to `ZScore`, `Sigmoid`, `Center`, and `OutlierSuppress`.
+Other methods give a `MethodError`. In version 0.9.3, convert `Float32` data with `Float64.(x)` first, except for `Center`.
 
 ## Extensions
 
-An extension is a part of a package that Julia loads together with another package. `Normalization` has
-three, for more kinds of input.
-
 ### Labeled arrays
 
-With `DimensionalData` loaded, `UnitEnergy` takes the sampling period into account if the input is a
-regularly sampled labeled array (`DimArray`), such as a `TimeseriesTools` series. The energy is then
-``\sum x^2 \Delta t`` instead of ``\sum x^2``.
+With `DimensionalData` loaded, `UnitEnergy` includes the sampling period ``\Delta t`` in the energy ``\sum x^2 \Delta t`` of a regular series.
+For a matrix with one variable per column, specify `dims = 1`, since the default ignores the sampling period.
 
-- For a matrix over time and variable, normalize along time with `dims = 1`. The default `dims` ignores the
-  sampling period.
-- In version 0.9.3, `UnitEnergy` throws an error for a regularly sampled labeled array if any value is
-  negative, or if the times have units and the values have none. Scale the series yourself:
-  `x ./ sqrt.(sum(abs2, x; dims = 1) .* samplingperiod(x))`.
+In version 0.9.3, `UnitEnergy` can fail for negative values or for units on the time axis alone.
+In either case, use `x ./ sqrt.(sum(abs2, x; dims = 1) .* samplingperiod(x))` with `TimeseriesTools`.
 
 ### Units
 
-With `Unitful` loaded, you can fit and normalize an array of at least five values with units (the type
-`Quantity`). The parameters take the units of the data. The output takes the units of the formula: none for
-`ZScore`, and the units of the data for `Center`.
+Load `Unitful` to use `fit` and `normalize` on arrays of quantities. Both operations need at least five values to infer the units.
+For voltages, `ZScore` fits a mean and standard deviation in volts and returns dimensionless values.
+Use `normalize` here, since `normalize!` cannot store the result in the original array.
+`Center` preserves the units.
 
-- Use `normalize` rather than `normalize!`, which cannot write a result without units into an array with
-  units.
-- Strip the units first, with `ustrip.(X)`, for these three combinations:
-    - `HalfZScore`
-    - `denormalize` with `Center`
-    - `NaNSafe` directly around `ZScore`, `Sigmoid`, or `OutlierSuppress`
+Strip units with `ustrip.(X)` before fitting `HalfZScore` or applying `NaNSafe` directly to `ZScore`, `Sigmoid`, or `OutlierSuppress`.
+Also strip units before fitting if you need to invert `Center`, `NaNSafe{MinMax}`, or `NaNSafe{UnitPower}`.
 
 ### Data frames
 
-With `DataFrames` loaded, `fit`, `normalize`, `denormalize`, and their in-place forms accept a `DataFrame`,
-and treat it as a matrix. Pass `dims = 1` to normalize each column:
+With `DataFrames` loaded, each column of a data frame can have its own fitted parameters.
+Pass the fitted normalization to `normalize!`. Passing the type `ZScore` directly fails for a data frame.
 
 ```julia
 using DataFrames
@@ -364,54 +321,25 @@ N = fit(ZScore, df; dims = 1)
 normalize!(df, N)
 ```
 
-- For a data frame, `normalize!` needs a fitted normalization, not a type such as `ZScore`.
-- The parameters belong to the positions of the columns, not to their names. Give new data the same order of
-  columns.
+Keep the columns in the same order for new data, since the parameters match columns by position.
 
 ## Types and instances
 
-Each method is a type, and a subtype of `AbstractNormalization`. The type defines the formula, and how its
-parameters are computed. `fit` returns an instance, which holds the parameters for one array:
+`ZScore` is a subtype of `AbstractNormalization`.
+In the examples above, `fit` returns an instance that holds the parameters.
+For an in-place fit, create an empty instance with the element type of the data.
 
-```julia
-X = randn(100, 10)
-N = fit(ZScore, X)
-N isa AbstractNormalization && N isa ZScore     # true
+```@example Normalization
+N = ZScore{eltype(X)}()
+isfit(N)
 ```
 
-`fit` and `normalize` accept both a type and an instance. A type keeps the code short, and an instance can
-be updated in place, which is faster. You can also make an instance without parameters, and fit it in
-place:
+Fit the two columns of the original matrix separately.
 
-```julia
-N = ZScore{Float64}(; dims = 2)
-!isfit(N)                           # true: no parameters yet
-
-fit!(N, X; dims = 1)                # computes the parameters, sets dims
-Normalization.dims(N) == 1          # true
+```@example Normalization
+fit!(N, X; dims = 1)
+isfit(N), Normalization.dims(N), params(N)
 ```
 
-- The element type is required here, and must match the data: `ZScore{eltype(X)}(; dims = 1)`.
-- A modifier is a subtype of `AbstractModifier`. For a modified method, `NaNSafe{ZScore}` leaves the element
-  type open (`Any`), and `NaNSafe{ZScore{Float64}}` sets it to `Float64`.
-
-### Properties
-
-These functions return the parts of a normalization `N`:
-
-| Function | Returns |
-|:---|:---|
-| `params(N)` | the parameters, as a tuple of arrays with size 1 along `dims` |
-| `isfit(N)` | whether the parameters have been computed |
-| `eltype(N)` | the element type of the parameters |
-| `Normalization.dims(N)` | the dimensions that share one set of parameters |
-| `Normalization.estimators(N)` | the functions that compute the parameters: `(mean, std)` for `ZScore` |
-| `Normalization.forward(N)` | the formula, as a function of the parameters |
-| `Normalization.inverse(N)` | the inverse formula, as a function of the parameters |
-
-- For a 100 × 10 matrix fitted with `dims = 1`, `params(N)` has arrays of size `(1, 10)`.
-- `forward` and `inverse` take the parameters first, and then the value:
-  `Normalization.forward(ZScore)(1.0, 2.0)(5.0)` is `2.0`, and
-  `Normalization.inverse(ZScore)(1.0, 2.0)(2.0)` is `5.0`.
-- `params` and `Normalization.dims` need an instance. The other functions also accept a type.
-- `dims`, `estimators`, `forward`, and `inverse` are not exported, so write the `Normalization.` prefix.
+Each parameter array has one row and two columns, with one estimate per variable.
+See the [reference](reference.md) for the functions that estimate and apply the parameters.

@@ -9,109 +9,71 @@ using Dagger  # Need to load Dagger to trigger the extension
 
 # Combinations of inputs
 
-To call a function for every combination of several inputs, for example of two parameters, set the keyword
-`expansion`. By default, the inputs are paired element by element, as with Julia's own `map`:
+By default, `map` pairs elements at the same index in two vectors.
 
 ```@example MoreMaps
 using MoreMaps
 x = 1:3
 y = 4:6
-map(tuple, Chart(), x, y)    # three pairs
+map(tuple, Chart(), x, y)
 ```
 
-To get all nine combinations, set `expansion` to `Iterators.product` in the `Chart`, which holds the
-settings of the map:
+An *expansion* specifies which combinations of elements to pass to the function.
+Use `Iterators.product` for all pairs, including those with different indices.
 
 ```@example MoreMaps
 C = Chart(expansion = Iterators.product)
 map(tuple, C, x, y)
 ```
 
-`Iterators.product` is part of Julia, and gives all combinations of its inputs (the Cartesian product).
-The inputs are expanded to these combinations before the map starts, hence the name of the keyword. The
-result has one row per element of `x` and one column per element of `y`.
+The original three pairs lie on the diagonal of the matrix.
+Each vector in the product contributes one dimension to the result and each matrix contributes two.
 
-The inputs can also be tuples or named tuples. The result is still an array, with one entry per combination.
-Versions 0.3.0 to 0.4.1 of `MoreMaps` cut the result to the length of the first input, without an error.
+With an expansion, tuple and named tuple inputs also give an array.
+Use [MoreMaps 0.4.2](changelog.md) or later for these inputs, custom argument counts, and nested expansions.
+Versions 0.3.0 to 0.4.1 could silently drop results after the last index of the first tuple.
 
 ## Parameter sweeps
 
-To run a computation for every combination of parameters, put the values of each parameter in an array.
-Here, the nine runs share several threads, and a logger prints the progress:
+For a calculation with two parameters, the product gives one result for each combination of parameter values.
+Here we distribute the nine combinations over [several threads](backends.md#Threaded).
 
 ```@example MoreMaps
 alphas = [0.1, 0.5, 1.0]
 betas = [1, 2, 3]
-
-C = Chart(Threaded(), LogLogger(5), Iterators.product)
-
+C = Chart(Threaded(), Iterators.product)
 results = map(C, alphas, betas) do α, β
-    sum(α * sin(x) + β * cos(x) for x in 1:100)    # your computation
+    sum(α * sin(x) + β * cos(x) for x in 1:100)
 end
 ```
 
-`results[i, j]` belongs to `alphas[i]` and `betas[j]`.
+Each row corresponds to a value of `α` and each column to a value of `β`.
 
 ## Dimension sweeps
 
-To label the result with the parameters, pass the inputs as dimensions from `DimensionalData`:
+To keep the parameter values as labels, pass both inputs as dimensions from `DimensionalData`.
 
 ```@example MoreMaps
 using DimensionalData
-x = X(1:3)
-y = Y(4:6)
 C = Chart(Iterators.product)
-map(+, C, x, y)
+map(+, C, X(x), Y(y))
 ```
 
-- Every input must be a dimension. If one is a plain vector, the result is a plain matrix without labels.
-  Wrap the vector in a dimension, as in `Y([4, 5, 6])`.
-- Dimensions can also be mapped without an expansion. For example, `map(sqrt, Chart(), X(1:3))` returns a
-  vector that is labeled with `X`.
-
-## Grids
-
-To evaluate a function on a grid, pass the positions along each axis:
-
-```@example MoreMaps
-x = range(-1, 1, length = 20)
-y = range(-1, 1, length = 20)
-
-C = Chart(Threaded(), Iterators.product)
-map((x, y) -> x^2 + y^2, C, x, y)
-```
-
-## More than two inputs
-
-You can pass any number of inputs. Each vector adds one dimension to the result, and each matrix adds two:
-
-```@example MoreMaps
-x = 1:2
-y = 3:4
-z = 5:6
-
-C = Chart(expansion = Iterators.product)
-map((a, b, c) -> a + b + c, C, x, y, z)
-```
+If you leave either input as a plain range, the matrix loses its labels.
+For one labeled dimension, no expansion is necessary, as in `map(sqrt, Chart(), X(x))`.
 
 ## Other combinations
 
-To choose the combinations yourself, pass your own function as the expansion. The function receives all
-inputs, and returns an iterator of tuples. Each tuple holds the arguments for one call. This expansion pairs
-the inputs with `zip`:
+An expansion takes all the inputs and returns an iterator of tuples.
+Each tuple contains the arguments for one call.
+For example, `zip` pairs elements in order until the shorter input runs out.
 
 ```@example MoreMaps
-zip_expansion(inputs...) = zip(inputs...)
-
-x = 1:5
-y = 6:10
-
-C = Chart(zip_expansion)
-map(tuple, C, x, y)
+map(tuple, Chart(zip), x, 4:5)
 ```
 
-A call can have more or fewer arguments than there are inputs. Here, one input gives all pairs of its
-elements:
+The number of arguments per call can differ from the number of inputs.
+A single vector suffices to form all pairs of its own elements.
 
 ```@example MoreMaps
 all_pairs(x) = Iterators.product(x, x)
@@ -120,24 +82,22 @@ map(+, Chart(all_pairs), [1, 2])
 
 ## Nested arrays
 
-By default, an expansion combines the elements of the outer arrays. Here, the function receives two inner
-vectors at a time:
+With two vectors of vectors, the default [leaf type](leaf.md) gives one sum for each pair of inner vectors.
 
 ```@example MoreMaps
 x = [[1, 2], [3, 4]]
 y = [[5, 6], [7, 8]]
-
 C = Chart(expansion = Iterators.product)
-map((a, b) -> a .+ b, C, x, y)
-```
-
-To go further down, set the [leaf type](leaf.md), which decides what your function receives from a nested
-array. The inputs are then combined at each level. With `leaf = Union{}`, the function receives two numbers
-at a time:
-
-```@example MoreMaps
-C = Chart(leaf = Union{}, expansion = Iterators.product)
 map(+, C, x, y)
 ```
 
-The result has one entry per pair of inner vectors. Each entry is a matrix with all sums of their numbers.
+The first entry is the vector sum of `[1, 2]` and `[5, 6]`.
+To form all pairs of numbers within each pair of vectors, set `leaf = Union{}`.
+
+```@example MoreMaps
+C = Chart(leaf = Union{}, expansion = Iterators.product)
+sums = map(+, C, x, y)
+sums[1, 1]
+```
+
+Each entry is now a matrix. The diagonal contains the elementwise sums, 6 and 8 for the first pair.

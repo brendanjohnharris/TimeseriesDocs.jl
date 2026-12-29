@@ -30,7 +30,7 @@ The original three pairs lie on the diagonal of the matrix.
 Each vector in the product contributes one dimension to the result and each matrix contributes two.
 
 With an expansion, tuple and named tuple inputs also give an array.
-Use [MoreMaps 0.4.2](changelog.md) or later for these inputs, custom argument counts, and nested expansions.
+Use [MoreMaps 0.4.2](changelog.md) or later for these inputs, for [calls with a different number of arguments than inputs](#Other-combinations), and for [expansions of nested arrays](#Nested-arrays).
 Versions 0.3.0 to 0.4.1 could silently drop results after the last index of the first tuple.
 
 ## Parameter sweeps
@@ -58,7 +58,7 @@ labeled = map(response, C, X(alphas), Y(betas))
 labeled[X = At(0.5), Y = At(2)]
 ```
 
-The label pair `(0.5, 2)` selects the middle entry of `results`.
+The label pair `(0.5, 2)` selects the middle entry of `labeled`.
 If you leave either input as a plain vector, the matrix loses its labels.
 For one labeled dimension, no expansion is necessary, as in `map(sqrt, Chart(), X(x))`.
 

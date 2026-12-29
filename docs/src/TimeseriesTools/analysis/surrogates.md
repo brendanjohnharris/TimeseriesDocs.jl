@@ -58,7 +58,7 @@ Integer values become floating-point numbers.
 ## Several channels
 
 For a recording with one channel per column, [`MVFT`](@ref) adds the same random phase to all channels at each frequency.
-The phase differences between channels stay the same, preserving both the individual spectra and the cross-spectra.
+The Fourier amplitudes and the phase differences between channels stay the same, preserving both the individual spectra and the cross-spectra.
 
 To randomize the channels independently, generate a surrogate of each column separately.
 Here we compare the correlations between two channels before and after each operation.

@@ -79,7 +79,7 @@ y_band = bandpass(x, [4u"Hz", 6u"Hz"])
 ```
 
 The filtered series has the same times and units as `x`.
-To compare the two waveforms on a common axis, use the first 200 times for both.
+To compare the filtered recording with the original tone on a common axis, use the first 200 times for both.
 `parent(y_band)` returns the vector of filtered voltages and `ustrip` removes the units.
 
 ```@example tutorial

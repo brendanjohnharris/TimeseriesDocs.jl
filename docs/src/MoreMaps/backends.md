@@ -13,6 +13,7 @@ using MoreMaps
 
 A backend determines which task or process evaluates each call to the mapped function.
 For example, the sums below have different numbers of terms. With `Threaded()`, a thread that finishes a short sum can start another while a longer sum is still running.
+Start Julia with `julia -t auto` to use several threads.
 
 ```@example MoreMaps
 using MoreMaps
@@ -21,7 +22,6 @@ ns = [100, 100_000, 1000, 10_000]
 map(f, Chart(Threaded()), ns)
 ```
 
-Start Julia with `julia -t auto` to use several threads.
 Pass the backend as an instance to [`Chart`](@ref).
 Without the parentheses, `Chart(Threaded)` sets the [leaf type](leaf.md) to `Threaded` and the example fails with `Leaf type Threaded not found`.
 
@@ -81,7 +81,8 @@ MoreMaps.OhMyThreaded
 ### Polyestered
 
 Load `Polyester` for `Polyestered()`.
-Since a Polyester task must run without yielding, the only supported loggers are `NoProgress()` and [`Monitor()`](progress.md#Time-and-memory).
+A Polyester task cannot pause to let another task run, as most loggers require.
+The only supported loggers are `NoProgress()` and [`Monitor()`](progress.md#Time-and-memory).
 
 ```@docs; canonical=false
 MoreMaps.Polyestered

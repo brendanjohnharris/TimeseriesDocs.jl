@@ -56,7 +56,7 @@ y = ustripall(x)
 timeunit(y) == unit(y) == NoUnits
 ```
 
-The numerical values stay the same, so `250u"ms"` becomes `250`.
+The numerical values stay the same, so the time `0.25u"s"` in `x` becomes `0.25` in `y`.
 Multiplying `y` by `u"V"` restores the units of the measurements.
 To restore seconds on the time axis, use [`relabel`](arrays.md#New-labels).
 

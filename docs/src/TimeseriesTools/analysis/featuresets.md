@@ -143,7 +143,7 @@ The two yellow blocks along the diagonal correspond to the pairs oscillating at 
 ### A custom pairwise feature
 
 To compare channels by their largest absolute difference, pass a function of two series to `PairwiseFeature`.
-As for single channels, a feature name selects the results of one calculation from the set.
+As for single channels, index the result by feature name to select the values of one calculation.
 
 ```@example featuresets
 gap(x, y) = maximum(abs, x .- y)
@@ -175,7 +175,7 @@ Load the package in the last column with `using`. `TimeseriesTools` already load
 | `MI_Kraskov_NN_20` | Mutual information between channels estimated with 20 nearest neighbors | `Associations` |
 
 `Identity` and the three `Analytic_` features return series.
-Apply each to a single channel or use the result as the first step in a `SuperFeature`.
+Apply each to a single channel, or pass the feature itself as the last argument of a `SuperFeature`.
 A direct call on a matrix returns only the first sample of each channel.
 
 `CR_RAD` estimates the distance to criticality using a delay of one sample. Use `RAD(x, τ)` for a different delay.

@@ -143,7 +143,7 @@ G[[:dfa, :rs_range], :]
 ```
 
 The short series gives `NaN` for `:dfa`, which needs about 80 samples.
-`ismasked` identifies a `NaN` that the C library would have replaced with a numerical value.
+`ismasked` identifies a `NaN` that the C implementation of Catch22 would have replaced with a numerical value.
 To make the same substitution, use `applymask`.
 
 ```@example features
@@ -151,7 +151,7 @@ ismasked(G[:dfa][1]), applymask(G)[:dfa][1]
 ```
 
 A constant series gives 22 `NaN`s.
-Check for constant series with `findall(allequal, eachcol(X))` before filtering, since rounding errors can introduce variation.
+If you filter the recordings, first check for constant series with `findall(allequal, eachcol(X))`, since rounding errors during filtering can introduce variation.
 A series containing `NaN` or `Inf` gives 22 unflagged `NaN`s. [Fill gaps](interpolation.md#Missing-values) before computing the features.
 
 ## CatchaMouse16
@@ -205,7 +205,7 @@ F = c22(X; chart = Chart(Threaded(), LogLogger()))
 ## Saving features
 
 [Save the feature array and class labels](../base/io.md#Spectra-and-several-arrays) together with `jldsave`.
-Comparing the dimensions after loading checks that the feature names and recording labels are intact.
+Comparing the dimensions after loading checks that the feature names and recording indices of `F` are intact.
 
 ```@example features
 using JLD2

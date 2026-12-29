@@ -151,7 +151,7 @@ The model stores frequencies and amplitudes as base-10 logarithms.
 For example, `"components[1].log_f_stop" => log10(30)` fixes the first break at 30 Hz in a model with at least two segments.
 For a Gaussian centered at frequency `f` with standard deviation `σ`, the width parameter `log_σ` is `atanh(σ / f)`.
 
-With automatic segment selection, pass `refine = (; fix)` to `fit`.
+With automatic segment selection, pass the pairs to `fit` inside `refine`, e.g., `refine = (; fix = ["components[1].β" => -1.5])`.
 Each label applies only to models containing that parameter. If no candidate contains the parameter, `fit` throws an error.
 Fixed parameters do not contribute to the BIC penalty.
 

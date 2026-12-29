@@ -25,7 +25,7 @@ The times in parentheses give the elapsed time and the estimated total duration.
 
 !!! warning
     Use a separate logger for each concurrent map. Sharing a logger can cause the maps to hang.
-    Give each map its own work buffers as well, since simultaneous writes can change the results.
+    If the mapped function writes to a temporary array, give each map its own array, since simultaneous writes can change the results.
 
 ## Messages and progress bars
 
@@ -106,12 +106,12 @@ MoreMaps.QualityLogger
 ### CallbackLogger
 
 To save each result as it arrives, pass a function to `CallbackLogger`.
-In that function, `info.y` holds the result and `info.i` gives its index.
+The logger calls your function with one argument, `info`. The fields `info.y` and `info.i` give the result and its index.
 For [nested arrays](leaf.md), the index counts leaves.
 
 !!! warning
-    Test the callback on a short input first. An exception stops the logging task.
-    The map can hang if the queue fills before all results arrive. Otherwise the map raises a `TaskFailedException`.
+    Test the callback on a short input first. An exception stops the logging task, which reads the results from a queue.
+    If the remaining results fill the queue, the map can hang. Otherwise the map raises a `TaskFailedException`.
 
 ```@docs; canonical=false
 MoreMaps.CallbackLogger

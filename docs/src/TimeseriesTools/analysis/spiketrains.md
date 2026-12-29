@@ -128,7 +128,7 @@ fano_factor(spiketimes(st) * u"s", 1u"s")
 
 The ratio is about 0.43, below the value of 1 for a Poisson process.
 Omit the bin width to obtain a series indexed by 100 logarithmically spaced widths.
-For these trains the smallest width is the mean interval between spikes.
+For each of the two new trains below, the smallest width is the mean interval between spikes.
 
 ```@example spike
 F_gamma = fano_factor(gammarenewal(4000, 2.0, 0.025))
@@ -170,7 +170,7 @@ stoic(st, jittered; σ = 0.01), stoic(st, independent; σ = 0.01)
 Even the independent pair has an overlap of about 0.52, since the two rates can be positive at the same time.
 To estimate the overlap due to chance, use a [surrogate test](surrogates.md#Testing-a-hypothesis) with `RandomJitter` or `GammaRenewal` from `TimeseriesToolsSurrogates`.
 
-Both functions accept two trains or two sorted vectors of spike times.
+Both `sttc` and `stoic` accept two trains or two sorted vectors of spike times.
 A vector of trains gives a matrix of pairwise similarities.
 
 ### Distances between spikes

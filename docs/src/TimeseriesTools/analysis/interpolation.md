@@ -177,7 +177,7 @@ In `Z`, the time axis has more samples and the position axis has fewer.
 You can specify different knots for each axis in a tuple, but mixing interpolation types throws an `ArgumentError`.
 
 For natural-neighbor interpolation of a matrix, load `NaturalNeighbours`.
-Both packages export `interpolate`. `TimeseriesTools.interpolate` returns the interpolant and the scaling of the axes (`N`).
+`NaturalNeighbours` and `TimeseriesTools` both export `interpolate`. `TimeseriesTools.interpolate` returns the interpolant and the scaling of the axes (`N`).
 Pass `N` back when evaluating the interpolant.
 
 ```julia

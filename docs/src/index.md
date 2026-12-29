@@ -315,7 +315,7 @@ Colorbar(fig[1, 2], p) # hide
 fig # hide
 ```
 
-**[Traces](TimeseriesMakie/recipes.md#Traces)**. Each column of the matrix contains a sine wave. Color indicates the phase shift in radians.
+**[Traces](TimeseriesMakie/recipes.md#Traces)**. Each trace shows a sine wave from one column of a matrix. Color indicates the phase shift in radians.
 
 ```@raw html
 </figure>

@@ -6,7 +6,7 @@ CurrentModule = TimeseriesMakie
 
 See [Recipes](recipes.md) for examples of each plot type.
 Load `TimeseriesTools` to plot a spectrum with `spectrumplot` or `plotspectrum`.
-The same extension defines `decompose` for both time series and spectra.
+Loading `TimeseriesTools` also makes `decompose` available for time series and spectra.
 
 ```@index
 Pages = ["reference.md"]

@@ -60,8 +60,8 @@ The surrogate keeps the dimensions of the original array.
 
 ### TimeseriesFeatures
 
-`TimeseriesTools` loads `StatsBase`, so loading `TimeseriesFeatures` alongside `TimeseriesTools` enables `firstcrossingacf` and `RAD`.
-The same combination provides [`TimeseriesTools.timescale`](analysis/stats.md), which estimates the lag at the first zero crossing of the autocorrelation.
+In `TimeseriesFeatures`, `firstcrossingacf` and `RAD` require `StatsBase`, which `TimeseriesTools` loads.
+Loading `TimeseriesFeatures` alongside `TimeseriesTools` also provides [`TimeseriesTools.timescale`](analysis/stats.md), which estimates the lag at the first zero crossing of the autocorrelation.
 See [Built-in features](analysis/featuresets.md#Built-in-features) for the features that require `StatsBase`, `DSP`, or `Associations`.
 
 ### Normalization

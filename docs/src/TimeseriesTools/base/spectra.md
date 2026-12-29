@@ -51,8 +51,8 @@ The frequencies can be unevenly spaced.
 ## Logarithmic frequencies
 
 [`Log𝑓`](@ref) and [`Log10𝑓`](@ref) label an axis with `log(f)` and `log10(f)`, respectively.
-Neither dimension belongs to `FrequencyDim`.
-Replacing `𝑓` with either one gives an array outside `AbstractSpectrum`, so `freqs` no longer applies.
+The first dimension of an `AbstractSpectrum` must be a `FrequencyDim`, such as `𝑓`.
+Neither logarithmic dimension qualifies, so `freqs` no longer applies after replacing `𝑓` with either one.
 
 ## Type names
 

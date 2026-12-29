@@ -37,7 +37,7 @@ The ranges in `x` are two levels down, so we apply `eltype` twice.
 
 ```@example MoreMaps
 C = Chart(leaf = eltype(eltype(x)))
-map(sum, C, x)
+map(length, C, x)
 ```
 
 ## Innermost elements

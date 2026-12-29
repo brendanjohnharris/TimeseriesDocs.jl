@@ -33,7 +33,7 @@ The figures use the [Foresight](https://github.com/brendanjohnharris/Foresight.j
 
 ## Trajectory
 
-The spiral starts at the rim and ends at the center.
+In this example the path spirals inward from the rim to the center.
 With each step the angle changes by the same amount, but the distance between consecutive points decreases.
 
 ```@example TimeseriesMakie
@@ -395,7 +395,7 @@ spikeraster(trains)
 ```
 
 The rows are again in the original order.
-A vector of plain vectors with units gives an error. To remove the units instead, use `spikeraster(ustripall.(spikes))`.
+A vector of plain vectors with units gives an error. To plot such a vector `v` without units, use `spikeraster(ustripall.(v))`.
 
 For a `Bool` matrix, use one row per neuron and one column per time point, with `true` at each spike.
 With `TimeseriesTools` loaded, a labeled matrix can have the dimensions in either order.
@@ -436,7 +436,7 @@ If the spike times have units, give `binwidth` a unit of time too, e.g., `100u"m
 
 The first bin in `psth` starts at the earliest spike, so a stimulus can fall inside a bin.
 To place an edge at the stimulus, use the Makie histogram `hist`.
-Subtract 4 s from each spike time and weight each spike by the reciprocal of the bin width.
+Here we assume a stimulus at 4 s. Subtract 4 s from each spike time and weight each spike by the reciprocal of the bin width.
 
 ```@example TimeseriesMakie
 t = pooled .- 4               # seconds relative to a stimulus at 4 s
@@ -524,7 +524,7 @@ For other scales, use [`spectrumplot`](@ref) or `spectrumplot!`.
 `peaks = 2` marks the two most [prominent peaks](../TimeseriesTools/analysis/peaks.md#Finding-peaks).
 Each peak must be the largest value within `pwindow` samples on either side.
 
-Here the frequencies are 1 Hz apart and the plot starts at 1 Hz, so only nine samples precede the peak at 10 Hz.
+Here the frequencies are 1 Hz apart and the search starts at 1 Hz, so only nine samples precede the peak at 10 Hz.
 The default window requires ten on each side and would miss the first peak.
 Use a smaller window (`pwindow = 5` above) or a finer frequency spacing, e.g., `powerspectrum(x, 0.25)`.
 
@@ -541,7 +541,7 @@ The first number in each label gives the frequency in hertz. For the frequency a
 
 To compare one trial with ten repetitions, store each repetition in a column of `X`.
 The tones are the same in every trial, with a different sample of colored noise in each.
-Use `spectrumplot!` to set up the axes separately for the two panels.
+Set up each panel with `Axis` and draw the spectrum with `spectrumplot!`.
 
 ```@example TimeseriesMakie
 X = cat([colorednoise(t; α = 1.2) .+ tones for _ in 1:10]...; dims = 2)

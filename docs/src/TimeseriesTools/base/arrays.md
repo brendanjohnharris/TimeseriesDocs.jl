@@ -82,12 +82,13 @@ The column labeled `:left` now starts with 2.
 
 Time series and [spectra](spectra.md) use the same array type, [`ToolsArray`](@ref).
 Both support the selectors, broadcasting, and reductions of [DimensionalData.jl](https://rafaqz.github.io/DimensionalData.jl/stable/).
+The type `AbstractToolsArray` includes both, whereas `AbstractTimeseries` includes only the arrays with time as the first dimension.
 
 ```@example arrays
 x isa AbstractToolsArray, x isa AbstractTimeseries
 ```
 
-The array `x` is a time series since time is the first dimension.
+Both results are `true`, so `x` is a time series.
 If time runs along another dimension, use `permutedims` to put time first.
 
 ## Other dimensions

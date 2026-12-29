@@ -78,7 +78,8 @@ You can specify the parameter type separately, as in `fit(ZScore{Float32}, X)`.
 
 ## Methods
 
-The plots compare the transformations on the same sample. Each point pairs an input with its normalized value.
+The plots compare the transformations on the sample `x` below. For `OutlierSuppress`, we add one outlier to form `xs`.
+Each point pairs an input with its normalized value.
 The distributions above and to the right show the input and output, respectively.
 
 ```@example Normalization
@@ -164,6 +165,7 @@ normviz(x, y) # hide
 == MinMaxClip
 
 Here we fit `MinMaxClip` to the values between −1 and 1, then apply the transformation to the full sample.
+In the formula, ``\min x`` and ``\max x`` refer to the values used for the fit.
 
 $$\min\left(\max\left(\frac{x - \min x}{\max x - \min x}, 0\right), 1\right)$$
 
@@ -264,15 +266,15 @@ If your data contain `missing`, convert those entries first with `coalesce.(x, N
 
 `NaNSafe` works with all the methods above except `UnitEnergy`.
 Before fitting each column separately, remove columns containing only `NaN`.
-`MinMax`, `MinMaxClip`, `HalfZScore`, `Robust`, and `Mixed` need at least one value to estimate an extremum or quantile.
+`MinMax`, `MinMaxClip`, `HalfZScore`, and the [outlier modifiers](#Outliers) `Robust` and `Mixed` need at least one value to estimate an extremum or quantile.
 
 If you need to distinguish missing values from zeros, keep a copy of `isnan.(x)`.
 When the remaining values are all equal, `NaNSafe{MinMaxClip}` maps a `NaN` to 0.
 
 ### Outliers
 
-The value 50 in the following sample has a large effect on the mean.
-To reduce its influence, `Robust` replaces the mean with the median and the standard deviation with the interquartile range divided by 1.35.
+In the following sample, the value 50 raises the mean of the finite values from 2 to 14.
+To reduce the influence of such outliers, `Robust` replaces the mean with the median and the standard deviation with the interquartile range divided by 1.35.
 
 ```@example Normalization
 x = [1.0, 2.0, NaN, 3.0, 50.0]

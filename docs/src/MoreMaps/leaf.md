@@ -10,115 +10,70 @@ using Test
 
 # Nested arrays
 
-If you map over a nested array, such as a vector of vectors, the keyword `leaf` decides what your function
-receives: the inner vectors, or the individual numbers.
+When you map a function over a nested array, at what level should it be called?
+Let's take a vector containing two groups of ranges and apply `length` to it.
 
 ```@example MoreMaps
 using MoreMaps
-x = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
-map(sum, Chart(), x)                       # receives each inner vector
-map(x -> x^2, Chart(leaf = Union{}), x)    # receives each number
+x = [[1:2, 3:5], [6:9]]
+map(length, Chart(), x)
 ```
 
-`leaf` is one of the settings that a `Chart` holds. Without this setting, the last line throws an error,
-since the function then receives whole vectors, as with Julia's own `map`.
-
-The parts that your function receives are called leaves: `map` goes down through the nested arrays, and
-stops at each leaf.
-
-| Your function receives | Set `leaf` to |
-|:---|:---|
-| each innermost element, such as a number | `Union{}` |
-| each part of a given type, such as a vector of integers | the type, such as `Vector{Int}` |
-| each element of the outer array | `MoreMaps.All`, the default |
-
-## Innermost elements
-
-To reach the innermost elements, however deep they are, set `leaf = Union{}`. Here, `round` receives each
-number in two vectors of two ranges:
-
-```@example MoreMaps
-data = [
-    [1.0:0.5:3.0, 4.0:0.5:6.0],
-    [7.0:0.5:9.0, 10.0:0.5:12.0]
-]
-C = Chart(leaf = Union{})
-map(round, C, data)
-```
-
-In Julia, `Union{}` is the type without any values. No array is of this type, so `map` never stops before
-the innermost elements.
+We get 2 and 1, the number of ranges in each group.
+By default, each element of the outer vector is a *leaf*, i.e. an argument to our function.
+You can set this explicitly with `Chart(leaf = MoreMaps.All)`.
 
 ## Parts of a given type
 
-To stop at a given type, set `leaf` to this type. Here, `sum` receives the ranges:
+What if we wanted the length of each range?
+We can tell `map` to keep going until it finds a `UnitRange{Int}`.
 
 ```@example MoreMaps
-x = [[1:2, 3:4], [5:6, 7:8]]    # vectors of vectors of ranges
 C = Chart(leaf = UnitRange{Int})
-map(sum, C, x)
-```
-
-In the same data, `length` receives the inner vectors:
-
-```@example MoreMaps
-C = Chart(leaf = Vector{UnitRange{Int}})
 map(length, C, x)
 ```
 
-- Give the full, concrete type: `UnitRange{Int}`, not `UnitRange`. The element type of the output is
-  inferred from the leaf type, and an incomplete type can give `Any`.
-- If the input is a `Vector{Any}`, neither a given type nor `Union{}` works, since the nesting is read from
-  the declared element types. Narrow the array first, with `identity.(x)`, which works if all inner arrays have
-  the same type.
-
-If the full type is long, get it with `eltype`. In `data`, from the example above, the ranges are two
-levels down:
+Now the result has the same two groups as `x`.
+You can also get the leaf type from the data. Here the ranges are two levels down.
 
 ```@example MoreMaps
-C = Chart(leaf = eltype(eltype(data)))    # the full type of the ranges
-map(collect, C, data)
-```
-
-## Elements of the outer array
-
-By default, `leaf` is `MoreMaps.All`: every element of the outer array is a leaf, whatever its type, as
-with Julia's `map`. Here, `sum` receives each of the three ranges:
-
-```@example MoreMaps
-x = [1:3, 4:6, 7:9]
-C = Chart(leaf = MoreMaps.All)    # same as Chart()
+C = Chart(leaf = eltype(eltype(x)))
 map(sum, C, x)
 ```
 
-In `data`, which is nested more deeply, `length` receives the two vectors, each with two ranges:
+## Innermost elements
+
+Use `Union{}` to go all the way down to the numbers.
+Since no array matches this type, `map` keeps descending as long as it finds another array.
 
 ```@example MoreMaps
-map(length, C, data)
+map(n -> n^2, Chart(leaf = Union{}), x)
 ```
+
+!!! note
+    `MoreMaps` uses the declared element types to allocate the result.
+    If your nested data is stored in a `Vector{Any}`, even `leaf = Union{}` can fail.
+    Try `identity.(x)` first if all the inner arrays have the same type.
 
 ## Several nested inputs
 
-If you pass several inputs, the leaves are found in the first input, and the elements at the same
-positions are taken from the others:
+With several inputs, the first one determines where the leaves are.
+`map` takes the values at the same positions in the other inputs, even if their types differ.
 
 ```@example MoreMaps
 x = [[1, 2], [3, 4]]
-y = [[5, 6], [7, 8]]
-
-C = Chart(leaf = Vector{Int})
-map(+, C, x, y)
+y = [[1.5, 2.5], [3.5, 4.5]]
+map(+, Chart(leaf = Int), x, y)
 ```
 
-The leaf type has to match only the first input. The leaves of the others keep their own type: if `y` holds
-`Vector{Float64}`s, the sums are `Vector{Float64}`s too. Before version 0.4.2, `map` threw an `InexactError`
-here, or converted the sums to `Int` if they were whole numbers.
+Notice that the sums are floating-point numbers.
+Before [MoreMaps 0.4.2](changelog.md), `map` tried to store these results as integers and could throw an `InexactError`.
 
-## Type stability
+## Type inference
 
-Code runs faster if Julia can infer the type of each result from the types of the inputs; such code is
-called type stable. With a concrete leaf type, such as `Float64`, `map` is type stable. The macro
-`@inferred` checks a call, and throws an error if the type cannot be inferred:
+A concrete leaf type like `UnitRange{Int}` helps Julia infer the result type.
+Using `UnitRange` alone can give you an array of `Any`.
+You can check inference with `@inferred` from `Test`.
 
 ```@example MoreMaps
 using Test: @inferred
@@ -127,12 +82,5 @@ C = Chart(leaf = Float64)
 @inferred map(sqrt ∘ abs, C, x)
 ```
 
-`Union{}` works at any depth. For nested arrays, such a call is type stable on Julia 1.12 or newer:
-
-```@example MoreMaps
-x = [[1.0, 2.0], [3.0, 4.0]]
-C = Chart(leaf = Union{})
-map(x -> x^2, C, x)
-```
-
-On older versions of Julia, set a concrete type instead if speed matters, here `leaf = Float64`.
+Julia 1.12 and later can also infer result types with `Union{}` for nested arrays.
+On earlier versions try a concrete type, e.g. `leaf = Int` in the example with the ranges.

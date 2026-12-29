@@ -4,14 +4,12 @@ CurrentModule = TimeseriesBase
 
 # Spectrum arrays
 
-A spectrum is stored like a time series, with a frequency axis in place of the time axis. You can read its
-frequencies, or make a spectrum from values of your own.
+A time series gives you a value at each time. A spectrum gives you a value at each frequency.
+Both use [`ToolsArray`](@ref), so you can use the same [selectors](arrays.md#Selection-by-label).
 
 ## Frequencies of a spectrum
 
-Most spectra come from `powerspectrum`, `energyspectrum`, or `waveletspectrogram` (see
-[Spectra and spectrograms](../analysis/spectra.md)). A spectrum has the dimension [`𝑓`](@ref) where a series
-has `𝑡`:
+Let's look at the dimensions of a [power spectrum](../analysis/spectra.md).
 
 ```@example spec
 using TimeseriesTools, Random
@@ -21,7 +19,7 @@ S = powerspectrum(x, 0.1)        # a frequency spacing of 0.1
 S isa UnivariateSpectrum, dims(S)
 ```
 
-[`freqs`](@ref) returns the frequencies, as [`times`](@ref) returns the times of a series:
+The first dimension is now [`𝑓`](@ref). You can read off the frequencies with [`freqs`](@ref).
 
 ```@example spec
 freqs(S)[1:4]
@@ -29,46 +27,33 @@ freqs(S)[1:4]
 
 ## From frequencies and values
 
-[`Spectrum`](@ref) makes a spectrum from the frequencies and the values, in this order. `Timeseries(x, t)`
-takes the values first, so take care: swapping the arguments of `Spectrum` gives no error.
+You can also make a spectrum directly with [`Spectrum`](@ref).
 
 ```@example spec
 P = Spectrum(0.0:0.5:2.0, [0.1, 0.4, 0.9, 0.4, 0.1])
 P isa UnivariateSpectrum
 ```
 
+!!! note
+    Give the frequencies first in `Spectrum(f, x)`. It's easy to swap the arguments if you're used to `Timeseries(x, t)`.
+    If the vectors are the same length, you may get a spectrum with the wrong labels and no error.
+
 ## Spectrograms
 
-A spectrogram shows how a spectrum changes over time. The first dimension is time, and the second is
-frequency. To compute a spectrogram from a series, see
-[Wavelet spectrograms](../analysis/spectra.md#Wavelet-spectrograms).
+A spectrogram tells you how the spectrum changes over time.
+The first dimension is time and the second is frequency. `freqs` works here too.
+With `ContinuousWavelets` loaded, [`waveletspectrogram`](../analysis/spectra.md#Wavelet-spectrograms) returns a [`RegularSpectrogram`](@ref).
+Here “regular” refers to the times, so the frequencies needn't be evenly spaced.
 
 ## Logarithmic frequencies
 
-The dimensions [`Log𝑓`](@ref) and [`Log10𝑓`](@ref) hold `log(f)` and `log10(f)` instead of the frequency
-`f`. Both are meant for fitting and plotting on a logarithmic frequency axis (see
-[Peaks and spectral fitting](../analysis/peaks.md)).
+[`Log𝑓`](@ref) and [`Log10𝑓`](@ref) hold `log(f)` and `log10(f)`, respectively.
+These dimensions don't belong to `FrequencyDim`. Replacing `𝑓` by either one gives you an array outside `AbstractSpectrum`, so `freqs` no longer applies.
 
 ## Type names
 
-To write a method for one kind of spectrum, use the name of its type, as in `g(S::UnivariateSpectrum)`. Like the
-[type names of time series](timeseries.md#Type-names), these names are aliases for a [`ToolsArray`](@ref) of a
-particular kind:
-
-| Type | Dimensions |
-|:---|:---|
-| [`AbstractSpectrum`](@ref) | `𝑓` first, then any others |
-| [`UnivariateSpectrum`](@ref) | `𝑓` only |
-| [`MultivariateSpectrum`](@ref) | `𝑓`, and a second one, such as `Var` |
-| [`RegularSpectrum`](@ref) | `𝑓` first, with frequencies stored as a range |
-| [`AbstractSpectrogram`](@ref) | `𝑡` and `𝑓` first, then any others |
-| [`RegularSpectrogram`](@ref) | `𝑡` and `𝑓` first, with regularly sampled times |
-| [`MultivariateSpectrogram`](@ref) | `𝑡`, `𝑓`, and a third one, such as `Var` |
-
-- `waveletspectrogram` returns a `RegularSpectrogram`.
-- A `MultivariateSpectrogram` holds one spectrogram for each variable.
-- `Log𝑓` and `Log10𝑓` are not subtypes of `FrequencyDim`, so an array over one of these dimensions is not
-  an `AbstractSpectrum`.
+As with [time series](timeseries.md#Type-names), you can use the aliases below in method signatures.
+For example, `g(S::UnivariateSpectrum)` accepts a vector like `P`. For a matrix with one spectrum per column, use `MultivariateSpectrum`.
 
 ## Reference
 

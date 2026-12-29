@@ -11,54 +11,41 @@ using MoreMaps
 
 # Backends
 
-A backend decides how the elements of a map are computed: one after another, on several threads, or in
-several Julia processes, which can run on different machines. Pass it to a `Chart`, which holds the
-settings of the map:
+To run a calculation on several threads, start Julia with `julia -t auto` and use the `Threaded` backend.
 
 ```@example MoreMaps
 using MoreMaps
-C = Chart(Threaded())    # on several threads
-map(x -> x^2, C, 1:5)
+f(n) = sum(sin, 1:n)
+ns = [100, 100_000, 1000, 10_000]
+map(f, Chart(Threaded()), ns)
 ```
 
-- To try another backend, replace `Threaded()`. The function and the data stay the same, but some backends need
-  threads, workers, or a package, as listed below.
-- Keep the parentheses. `Chart(Threaded)` sets the [leaf type](leaf.md) instead of the backend, and
-  `map` then throws "Leaf type Threaded not found".
+To try another backend, change the argument to [`Chart`](@ref).
+Keep the parentheses in `Threaded()`. A bare type like `Threaded` sets the [leaf type](leaf.md), so the example would fail with `Leaf type Threaded not found`.
 
 ## Choosing a backend
 
-| Task | Backend | Needs | Overhead per element |
-|:---|:---|:---|:---|
-| Compute on several threads | [`Threaded`](#Threaded) | threads | 4 µs |
-| Compute many fast elements that take similar times | [`OhMyThreaded`](#OhMyThreaded) | `OhMyThreads`, threads | 0.2 µs |
-| The same, if you need no progress logger | [`Polyestered`](#Polyestered) | `Polyester`, threads | 1 µs |
-| Load files or wait for a network | [`Asyncmap`](#Asyncmap) | none | 5 µs |
-| Compute slow elements in several processes | [`Pmap`](#Pmap) | workers | 100 µs |
-| Use several machines or different kinds of hardware | [`Daggermap`](#Daggermap) | `Dagger`; threads or workers | 3 µs, in batches |
-| Compute small or fast maps, or debug | [`Sequential`](#Sequential), the default | none | 0.2 µs |
+For short calculations like `sqrt`, scheduling the work can take longer than the calculation itself.
+Try ordinary `map` or broadcasting first.
+You can compare [timings for all the backends](https://github.com/brendanjohnharris/MoreMaps.jl#backends) or run the [benchmark](https://github.com/brendanjohnharris/MoreMaps.jl/blob/main/benchmark/backend_benchmark.jl) on your machine.
 
-- If a backend needs threads, start Julia with `julia -t auto`.
-- If a backend needs workers, which are additional Julia processes, start them with `addprocs` from the
-  standard library `Distributed`.
-- If a backend needs a package, load the package with `using`. Otherwise, `map` throws "No map method
-  defined for Chart type ...".
-- The overhead is the minimum time that a backend adds to each element, to schedule the element and to
-  store its result. The values are approximate, for a trivial function with Julia 1.12, 20 threads, and
-  4 workers. To measure them on your own machine, run
-  [`benchmark/backend_benchmark.jl`](https://github.com/brendanjohnharris/MoreMaps.jl/blob/main/benchmark/backend_benchmark.jl)
-  from the `MoreMaps` repository.
-- If an element takes only a few nanoseconds, such as the `sqrt` of a number, plain `map(f, x)` or
-  broadcasting with `f.(x)` is faster than every backend here, `Sequential` included.
+!!! info
+    If you see `No map method defined for Chart type`, check that you've loaded the package for your backend, e.g. `using Dagger` for `Daggermap`.
+
+### Sequential
+
+If your function depends on the order of the calls, keep the default backend.
+
+```@docs; canonical=false
+MoreMaps.Sequential
+```
 
 ## Several threads
 
-Threads share the work, and the memory, of one Julia process on one machine.
-
 ### Threaded
 
-`Threaded()` uses Julia's own `Threads.@threads`. With Julia 1.11 and later, each free thread takes the
-next element, so the elements can take similar or different times.
+Our sums take different amounts of work.
+On Julia 1.11 and later, `Threaded()` uses the `:greedy` scheduler, so a task that finishes one sum can start on the next available one.
 
 ```@docs; canonical=false
 MoreMaps.Threaded
@@ -66,15 +53,13 @@ MoreMaps.Threaded
 
 ### OhMyThreaded
 
-Use `OhMyThreaded()` for many fast elements that take similar times. By default, each thread gets one
-block of consecutive elements, so a thread with fast elements finishes early and waits.
+By default `OhMyThreaded()` groups consecutive elements together.
+For uneven work as in our example, we can switch to `:greedy`.
 
-If the elements take different times, choose the scheduler `:greedy`. Each free thread then takes the
-next element, as with `Threaded()`:
-
-```julia
+```@example MoreMaps
 using OhMyThreads
 C = Chart(OhMyThreaded(; scheduler = :greedy))
+map(f, C, ns)
 ```
 
 ```@docs; canonical=false
@@ -83,11 +68,8 @@ MoreMaps.OhMyThreaded
 
 ### Polyestered
 
-Use `Polyestered()` for many fast elements that take similar times, if you need no progress logger.
-
-`Polyestered()` accepts only `NoProgress()` and [`Monitor()`](progress.md#Time-and-memory). The tasks of
-`Polyester` must not yield, that is, pause to let other tasks run, and every other logger yields when it
-reports.
+Load `Polyester` to use `Polyestered()`.
+If you want to measure the time and memory used by the map, you can attach a [`Monitor`](progress.md#Time-and-memory).
 
 ```@docs; canonical=false
 MoreMaps.Polyestered
@@ -95,12 +77,9 @@ MoreMaps.Polyestered
 
 ## Files and network requests
 
-Elements that mostly wait, for a file to load or for a reply from the network, can overlap: while one
-element waits, others continue.
-
 ### Asyncmap
 
-`Asyncmap()` overlaps the waiting times. Elements that only compute gain nothing.
+If a call spends most of its time waiting, e.g. for a network response, you can start other calls on the same thread while you wait.
 
 ```@docs; canonical=false
 MoreMaps.Asyncmap
@@ -108,13 +87,13 @@ MoreMaps.Asyncmap
 
 ## Several processes
 
-The processes can run on one machine or on several. Each process has its own memory, so the data are packed
-and sent to the workers, and the results are sent back. This step, called serialization, takes time.
+You can also split the work between Julia processes on one or more machines.
+Since each process has its own memory, allow time for sending the inputs to the workers and collecting their results.
 
 ### Pmap
 
-Use `Pmap()` for elements that take more than about 10 ms each. For faster elements, serialization takes
-most of the time.
+Start workers with `addprocs` from `Distributed`.
+Use `@everywhere` to load `MoreMaps` and define your function on all the workers.
 
 ```@docs; canonical=false
 MoreMaps.Pmap
@@ -122,28 +101,10 @@ MoreMaps.Pmap
 
 ### Daggermap
 
-`Daggermap()` hands the elements to the scheduler of `Dagger`, which can use several machines and
-different kinds of hardware.
-
-- If you use workers, load both packages on them first: `@everywhere using MoreMaps, Dagger`.
-- If you use only one process, set the batch size yourself, for example `Daggermap(; batchsize = 1)` for
-  slow elements. By default, the elements are divided into about four batches per process, whatever the
-  number of threads, so a single process works on at most four elements at once.
-- Keywords such as `scope` and `occupancy` go to the scheduler and apply to each batch.
+For `Daggermap()` use `@everywhere using MoreMaps, Dagger`.
+In a single process the default batch size gives you at most four tasks, even if you have more threads.
+For slow calls try `Daggermap(; batchsize = 1)`.
 
 ```@docs; canonical=false
 MoreMaps.Daggermap
-```
-
-## One element after another
-
-Stay with the default for small or fast maps, for debugging, and for functions that depend on the order
-of the calls.
-
-### Sequential
-
-`Sequential()` is the default, and computes the elements in order, one at a time.
-
-```@docs; canonical=false
-MoreMaps.Sequential
 ```

@@ -4,26 +4,12 @@ CurrentModule = TimeseriesTools
 
 # Filtering and analytic signals
 
-A filter keeps one range of frequencies of a series and removes the rest. The analytic signal then describes
-an oscillation at every time point, by its amplitude, its phase, and its frequency.
-
-All of these functions need [`DSP`](https://github.com/JuliaDSP/DSP.jl), which you load with `using DSP`:
-
-| Task | Function |
-|:---|:---|
-| Keep a band of frequencies | [`bandpass`](@ref) |
-| Keep the frequencies above a limit | [`highpass`](@ref) |
-| Keep the frequencies below a limit | [`lowpass`](@ref) |
-| Follow the amplitude of an oscillation | [`analyticamplitude`](@ref) |
-| Follow the phase of an oscillation | [`analyticphase`](@ref) |
-| Follow the frequency of an oscillation | [`instantaneousfreq`](@ref) |
-| Remove changes in amplitude | [`isoamplitude`](@ref) |
-| Join segments at matching phases | [`phasestitch`](@ref) |
+To follow the amplitude of a tone in a noisy recording, we'll first isolate the tone with a band-pass filter and then compute its [envelope](#Analytic-signal).
 
 ## Filters
 
-The example series is a 10 Hz tone in noise. The amplitude of the tone rises and falls every two seconds.
-`bandpass` keeps the frequencies between 8 and 12 Hz:
+We'll use a 10 Hz tone whose amplitude rises and falls once every two seconds.
+Let's add some noise to the recording.
 
 ```@example filt
 using TimeseriesTools, DSP, Random
@@ -32,38 +18,39 @@ t = 0:0.001:5                                # 5 s at 1 kHz
 carrier = sin.(2π * 10 .* t)                 # a 10 Hz tone
 envelope = 1 .+ 0.5 .* sin.(2π * 0.5 .* t)   # its amplitude
 x = Timeseries(envelope .* carrier .+ 0.5 .* randn(length(t)), t)
-xb = bandpass(x, [8, 12])                    # keep 8 to 12 Hz
+nothing # hide
 ```
 
-`highpass(x, 8)` keeps the frequencies above 8 Hz, and `lowpass(x, 12)` those below 12 Hz.
+The times are in seconds, so the cutoff frequencies are in hertz.
+With [DSP](https://github.com/JuliaDSP/DSP.jl) loaded, we can use [`bandpass`](@ref) to attenuate frequencies outside the range from 8 to 12 Hz.
 
-- The sampling rate is read from the time axis of a regular series, one with equally spaced time points. Give
-  the frequencies in the inverse of the time unit: in Hz for a series in seconds.
-- If the time axis has units, give the frequencies a unit too, as in `bandpass(x, [8u"Hz", 12u"Hz"])`. The
-  filters convert other units, such as `kHz`.
-- The band can be a vector of two elements, a tuple, or an interval, such as `8 .. 12`.
-- Each variable of a multivariate series is filtered separately.
-- For a plain array, pass the sampling rate as the second argument: `bandpass(v, 1000, [8, 12])`.
-- The filters do not shift the series in time (they are *zero-phase*), since `filtfilt` applies the filter
-  `DSP.Butterworth(4)` forward and then backward. To change the filter, pass `designmethod`:
-  `bandpass(x, [8, 12]; designmethod = DSP.Butterworth(2))`.
-- Without a band, `bandpass(x)` returns `x` unchanged, so that a pipeline with an optional filter stays valid.
-  The same is true of `highpass(x)` and `lowpass(x)`. Only these forms work without `DSP`.
+```@example filt
+xb = bandpass(x, [8, 12])
+```
+
+`bandpass` gets the sampling rate from the [regular time axis](../base/timeseries.md#Regular-sampling) of `x`.
+For a plain array you supply it yourself, as in `bandpass(parent(x), 1000, [8, 12])`.
+Each column is filtered separately. If the times have units, give the cutoffs units as well, e.g. `[8u"Hz", 12u"Hz"]`.
+
+For a single cutoff you can use [`highpass`](@ref) or [`lowpass`](@ref).
+All three filters apply a fourth-order Butterworth filter forward and backward by default to avoid a phase shift.
+You can change the design with `designmethod`. Without a cutoff, e.g. `lowpass(x)`, you get `x` back even if you haven't loaded `DSP`.
 
 ## Analytic signal
 
-The *analytic signal* of a series is a complex series: its real part is the original, and its imaginary part
-is the same oscillation a quarter of a cycle later. At each time point, the absolute value is then the
-amplitude of the oscillation, and the angle is its phase.
-
-Amplitude, phase, and frequency only have a meaning if the series is *narrowband*, with a narrow range of
-frequencies. Filter first, and use the filtered series:
+Now that we've narrowed the range of frequencies, let's estimate the amplitude of the tone.
+`DSP.hilbert(xb)` gives us a complex time series called the *analytic signal*.
+Its real part is `xb`. Its magnitude gives us the amplitude and its angle gives us the phase.
 
 ```@example filt
 A = analyticamplitude(xb)
 ϕ = analyticphase(xb)        # in radians, not shown below
 f = instantaneousfreq(xb)    # in Hz
+```
 
+How well did we recover the original oscillation? Let's plot the amplitude over the recording and the instantaneous frequency underneath.
+
+```@example filt
 using CairoMakie, TimeseriesMakie
 fig = Figure(size = (700, 500))
 ax1 = Axis(fig[1, 1]; ylabel = "Value")
@@ -78,27 +65,20 @@ linkxaxes!(ax1, ax2)
 fig
 ```
 
-The amplitude follows the slow rise and fall of the tone. The frequency stays close to 10 Hz, except near the
-ends of the series, where the phase is unreliable.
+The black curve follows the peaks of the filtered signal. This is often called the *envelope*.
+The frequency stays close to 10 Hz over most of the recording. Be careful near the ends, where the phase estimate is less reliable.
 
-- `analyticamplitude` gives the *envelope*, a curve along the peaks of the oscillation.
-- `analyticphase` gives the phase in the range `(-π, π]`. For a continuous phase, use `DSP.unwrap`.
-- `instantaneousfreq` gives the rate of change of the continuous phase, in cycles per unit of time.
-  `instantfreq` is another name for the same function.
-- `DSP.hilbert(xb)` returns the analytic signal itself, with the dimensions and units of `xb`.
-- For a series with a wide range of frequencies, `generalized_phase` from the package `GeneralizedPhase` is an
-  alternative to `analyticphase`. With the package loaded, the function accepts regular series and treats
-  each variable separately.
+You can also remove the amplitude variation with [`isoamplitude`](@ref).
+It gives you the cosine of the phase, with a value of zero wherever the analytic amplitude vanishes.
 
-[`isoamplitude`](@ref) removes changes in amplitude and keeps the oscillation in phase with the input.
-The result is the cosine of the analytic phase, which is unreliable where the amplitude is close to zero.
-For the sine, use `sin.(analyticphase(xb))`.
+!!! info
+    For a broadband signal you can also use `GeneralizedPhase.generalized_phase`.
+    Load `GeneralizedPhase` to apply it to each variable of a regularly sampled series.
 
 ## Stitching segments
 
-[`phasestitch`](@ref) joins several series end to end, so that an oscillation continues smoothly instead of
-jumping at each join. Every segment after the first starts where its phase matches the end of the one before.
-Here, two segments of `x` are joined, with the phases taken from the band between 8 and 12 Hz:
+Suppose we only have two short sections of the recording. If we put them end to end, the tone might jump from a peak to a trough at the join.
+[`phasestitch`](@ref) lets us choose the join based on the phase in the 8 to 12 Hz band.
 
 ```@example filt
 a = x[𝑡 = 0 .. 1.3]
@@ -107,15 +87,12 @@ s = phasestitch([a, b], [8, 12])
 duration(a) + duration(b), duration(s)
 ```
 
-The result is shorter than the two segments together: given a vector of segments, as here, `phasestitch` first
-drops the unreliable ends of each segment.
+Why is the result shorter? With a vector of segments, `phasestitch` trims 10% off each end by default.
+It then looks for a phase in the next segment within `tol` radians of the last retained phase and starts there.
+If there's no match, it warns you and skips that segment.
 
-- `trim` is the fraction of a segment that is dropped at each of its two ends, 0.1 by default.
-- `tol` is the largest difference between two phases that still match, in radians.
-- The band is only used to compute the phases, from a filtered copy. The raw segments are joined. Give the band
-  as a vector or a tuple, not as an interval. Without a band, the phases come from the raw segments.
-- If the phase of a segment never matches, the segment is left out, with a warning. The next segment is
-  matched to the last one that was kept.
+Pass the band as a vector or tuple. Only the phase calculation uses the filtered data.
+The samples in `s` come from the original recording. If you omit the band, the phases do too.
 
 ## Reference
 

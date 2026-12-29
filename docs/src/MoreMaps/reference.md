@@ -4,9 +4,7 @@ CurrentModule = MoreMaps
 
 # Reference
 
-`Chart(; backend, progress, leaf, expansion)` holds the settings of a map, which are explained in
-[Basics](index.md#Basics). You can also give the values without keywords, in any order. The default
-expansion, `NoExpansion()`, pairs the inputs element by element.
+For examples of configuring a [`Chart`](@ref), see [Basics](index.md#Basics).
 
 ```@index
 Pages = ["reference.md"]

@@ -1,8 +1,6 @@
 # Reference
 
-This page has the docstrings of the abstract types and the modifiers. For the functions, such as `fit`,
-`normalize`, and `denormalize`, and for the methods, such as `ZScore` and `MinMax`, see the
-[introduction](index.md).
+See [Normalizing an array](index.md#Normalizing-an-array) for an example of fitting and applying a transformation and [Methods](index.md#Methods) for the formulas.
 
 ```@index
 Pages = ["reference.md"]

@@ -1,22 +1,19 @@
 # TimeseriesDocs
 
-<!-- [![Stable](https://img.shields.io/badge/docs-stable-blue.svg)](https://brendanjohnharris.github.io/TimeseriesTools.jl/stable/) -->
-[![Dev](https://img.shields.io/badge/docs-dev-blue.svg)](https://brendanjohnharris.github.io/TimeseriesDocs.jl/dev/)
-
-Provides documentation for [TimeseriesTools.jl](https://github.com/brendanjohnharris/TimeseriesTools.jl) and related packages.
+This repository contains the [documentation for TimeseriesTools and related Julia packages](https://brendanjohnharris.github.io/TimeseriesDocs.jl/dev/).
+For a first example, try the [quick start](https://brendanjohnharris.github.io/TimeseriesDocs.jl/dev/quickstart).
 
 ## Building the documentation locally
 
-The docs track the `main` branch of every package they describe (see `docs/Project.toml`),
-so a build always reflects the packages' current state.
+Run these commands from the root of the repository.
 
-```julia
+```sh
 julia --project=docs -e 'using Pkg; Pkg.instantiate()'
 julia --project=docs docs/make.jl
 ```
 
-The first command resolves and precompiles the documentation environment (CairoMakie and the
-extension packages included, so it takes a while the first time). The second runs every
-example, writes the Markdown to `docs/build/.documenter`, and builds the VitePress site into
-`docs/build/1`; deployment is skipped outside GitHub Actions. To preview with live reload
-while editing, run `npm run docs:dev` from `docs/` after a build.
+The first command installs the dependencies in [docs/Project.toml](docs/Project.toml).
+The package sources there point to `main`. If you already have a manifest, Julia uses the revisions it records.
+
+The second command runs the Documenter examples and builds the site in `docs/build/1`.
+To preview the site, run `npm run docs:dev` in `docs/` after the build.

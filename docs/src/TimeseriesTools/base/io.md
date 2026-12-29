@@ -4,22 +4,13 @@ CurrentModule = TimeseriesBase
 
 # Saving and loading
 
-You can save a time series to a file and load it again, either unchanged, or as a text table that other
-programs can read:
-
-| Task | Function | Package |
-|:---|:---|:---|
-| Save and load a series, unchanged | [`savetimeseries`](@ref), [`loadtimeseries`](@ref) | [`JLD2`](https://github.com/JuliaIO/JLD2.jl) |
-| Save and load a text table | [`savetimeseries`](@ref), [`loadtimeseries`](@ref) | none |
-| Read a table from another program | [`Timeseries`](@ref) | `DelimitedFiles` |
-| Save a spectrum, or several arrays | `jldsave`, `load` | `JLD2` |
-| Load an array with missing dimension types | [`loadtoolsarray`](@ref) | `JLD2` |
+To save a time series for use in another Julia session, use a `.jld2` file.
+If you'd like to read the values in another program, you can write a [text file](#Text-files) instead.
 
 ## One time series
 
-[`savetimeseries`](@ref) writes a time series to a file, and [`loadtimeseries`](@ref) reads the file. The
-extension of the file name sets the format. For use in Julia, choose `.jld2`, which keeps everything and
-needs `JLD2`:
+Let's save a voltage recording in a temporary folder.
+Load [JLD2](https://github.com/JuliaIO/JLD2.jl) for the `.jld2` format, which preserves the series and its dimensions.
 
 ```@example io
 using TimeseriesTools, Unitful, JLD2
@@ -30,64 +21,55 @@ y = loadtimeseries(joinpath(dir, "x.jld2"))
 y == x
 ```
 
-`savets` and `loadts` are short names for the same functions.
-
 ## Text files
 
-With the extension `.tsv`, `savetimeseries` writes a plain-text table for programs other than Julia:
+[`savetimeseries`](@ref) chooses the format from the file extension.
+Let's save the same recording with a `.tsv` extension and look inside the file.
 
 ```@example io
 savetimeseries(joinpath(dir, "x.tsv"), x)
 print(read(joinpath(dir, "x.tsv"), String))
 ```
 
-- The first column of the table holds the times.
-- The four lines that start with `#` are the header: the name, the metadata, the reference dimensions, and
-  the names of the dimensions. A line is empty if the series has no such entry.
-- A reference dimension is what remains of a dimension after you select a single element, such as one
-  variable of several.
-- The table holds plain numbers. Units and the type of dates are recorded in the header, so both come back
-  when you load the file.
+The four lines beginning with `#` hold the name, metadata, reference dimensions, and dimension names.
+The first column of the table contains the times.
+Notice where the units went. They're in the header so that the cells contain just numbers.
 
-The times come back as a vector, so a loaded series is not regular until you call [`regularize`](@ref):
+[`loadtimeseries`](@ref) restores the units, but the times now form a vector.
+For evenly spaced times we can recover the original range with [`regularize`](@ref).
 
 ```@example io
 z = loadtimeseries(joinpath(dir, "x.tsv"))
 unit(z), timeunit(z), z isa RegularTimeseries, regularize(z) == x
 ```
 
-If the times are dates, relabel the series first: `regularize(relabel(z, 𝑡 => times(z)))`. If the sampling period is a
-month or a year, the regular time axis cannot be restored.
+For a file with [dates](dates.md), relabel the time axis before fitting the range, as in `regularize(relabel(z, 𝑡 => times(z)))`.
+This requires a fixed sampling period, so it won't recover a monthly or yearly range.
 
 ## Limits of text files
 
-A text file does not keep everything, so use `.jld2` if one of these changes matters:
+Use `.jld2` if you need to preserve Julia types.
+For instance, a [spike train](../analysis/spiketrains.md) loses its type when its `Bool` values come back as numbers.
 
-| Saved | Loaded |
+| Original | After loading `.tsv` |
 |:---|:---|
-| Name, such as `:lfp` | string, `"lfp"`; lost if the values have units |
-| Metadata key, such as `:subject` | string, `"subject"` |
-| Integers and `Bool` values | usually `Float64` |
-| `missing` and complex values | strings |
-| Label `"V1"` | symbol, `:V1` |
-| Label `"ch-1"` | expression, `ch - 1` |
-| Reference dimensions | not read back |
+| Name `:lfp` | `"lfp"`, lost if the values have units |
+| Metadata key `:subject` | `"subject"` |
+| Integers and `Bool` | Usually `Float64` |
+| `missing` and complex numbers | Strings |
+| Column labels `"V1"` and `"ch-1"` | Symbol `:V1` and expression `ch - 1` |
+| Reference dimensions, e.g. the channel you selected | Omitted |
 
-- Labels change because they are read back as Julia code.
-- A loaded spike train is no longer a [`SpikeTrain`](@ref), because its `Bool` values became numbers.
-
-Some series cannot be saved as text and loaded again:
-
-- Series with more than two dimensions.
-- Series with a space or a unit in a label.
-- Series with compound units, such as `m/s` or `V^2/Hz`, and on macOS also powers, such as `V^2`. Remove the
-  units with [`ustripall`](@ref) before you save.
+Column labels are parsed as Julia expressions, so avoid spaces and units in the labels.
+Use `.jld2` for more than two dimensions.
+Compound units such as `m/s` and `V^2/Hz` can fail to load, as can powers such as `V^2` printed with superscripts (the default on macOS).
+You can remove units with [`ustripall`](@ref) before saving.
 
 ## Files from other programs
 
-[`loadtimeseries`](@ref) expects the layout that [`savetimeseries`](@ref) writes. To use a table from another
-program, read its columns and pass them to [`Timeseries`](@ref). In this `.csv` file, the times are in the
-first column:
+`loadtimeseries` expects a file written by `savetimeseries`.
+For a CSV file you can read the columns with `readdlm` and pass them to [`Timeseries`](@ref).
+Here's a recording with two channels and the times in the first column.
 
 ```@example io
 using DelimitedFiles
@@ -101,21 +83,23 @@ r = regularize(Timeseries(table[:, 2:end], t, channels))
 r[Var = At("CA1")]
 ```
 
-If cells are empty, or hold a text such as `NA`, turn them into `NaN`:
+If a measurement is missing, `readdlm` can give you an empty string or a marker such as `NA`.
+Let's put a gap in the second channel and replace any nonnumeric cells with `NaN`.
 
-```julia
+```@example io
+write(file, "time,V1,CA1\n0.0,1.2,0.3\n0.1,1.1,NA\n0.2,0.9,0.4\n")
+table, header = readdlm(file, ','; header = true)
 t = Float64.(table[:, 1])
 data = [v isa Number ? Float64(v) : NaN for v in table[:, 2:end]]
 ```
 
-[`impute`](../analysis/interpolation.md#Missing-values) can then fill these gaps. If whole rows are missing,
-`regularize` throws an error, since the times are not evenly spaced. Use
-[`resample`](../analysis/interpolation.md#New-time-points) instead.
+With `DataInterpolations` loaded, you can [impute missing values](../analysis/interpolation.md#Missing-values).
+If entire rows are missing, `regularize` can't fill the gaps in the time axis.
+Use [`resample`](../analysis/interpolation.md#New-time-points) to specify the times you want.
 
 ## Spectra and several arrays
 
-`savetimeseries` accepts time series only. To save a spectrum, or several arrays in one file, use `JLD2`
-directly:
+`savetimeseries` takes a time series. To store a spectrum alongside it in the same file, use `jldsave` directly.
 
 ```@example io
 S = Spectrum(0.0:0.5:2.0, rand(5))
@@ -125,18 +109,16 @@ load(joinpath(dir, "results.jld2"), "S") == S
 
 ## Missing dimension types
 
-A `.jld2` file stores the full type of an array, including the types of its dimensions. If a dimension was
-defined with `@dim` in a package that is not loaded, `JLD2.load` returns an opaque struct instead of a
-`ToolsArray`. [`loadtoolsarray`](@ref) rebuilds the array:
+What if the package defining one of your custom dimensions isn't loaded when you open the file?
+[`loadtoolsarray`](@ref) substitutes a generic `Dim{name}` with the same labels for each missing type.
 
-```julia
-using JLD2
-x = loadtoolsarray("file.jld2", "x")    # saved under the name "x"
+In our file all the dimension types are available, so we get the original series back.
+
+```@example io
+loadtoolsarray(joinpath(dir, "results.jld2"), "x") == x
 ```
 
-- Each missing dimension type is replaced by a generic dimension, `Dim{name}`, with the same labels.
-- If a file holds several arrays, open it with `jldopen`, and pass [`toolsarray_typemap`](@ref) as the keyword
-  `typemap`.
+To read several arrays this way, pass `typemap = toolsarray_typemap` to `jldopen`.
 
 ## Reference
 

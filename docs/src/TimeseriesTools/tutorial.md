@@ -4,26 +4,22 @@ CurrentModule = TimeseriesTools
 
 # Tutorial
 
-This tutorial follows one noisy recording from start to finish: you make a time series, plot it, compute
-its spectrum, change its sampling rate, and filter out the noise.
+How much of a noisy recording can we recover if we know which frequencies to look for?
+In this tutorial we'll make a recording ourselves, so we can compare the filtered signal with the tone we started with.
 
 ## Installation
 
-The time series and its spectrum need only `TimeseriesTools`, and `Unitful` for the units. The plots also need
-[`TimeseriesMakie`](../TimeseriesMakie/index.md) and a Makie backend, such as `CairoMakie`. Some functions
-work only after you load another package: here, `DataInterpolations` for new time points, and `DSP` for
-filters and lower sampling rates. Install all of these packages with:
+If you've followed the [quick start](../quickstart.md), you'll already have the first four packages.
+We'll also need `DSP` for the filter.
 
 ```julia
 using Pkg
-Pkg.add(["TimeseriesTools", "TimeseriesMakie", "CairoMakie", "Unitful",
-         "DataInterpolations", "DSP"])
+Pkg.add(["TimeseriesTools", "TimeseriesMakie", "CairoMakie", "Unitful", "DSP"])
 ```
 
 ## A noisy recording
 
-The recording is a 5 Hz tone in noise, with times in seconds and values in volts. [`Timeseries`](@ref)
-takes the values first, then the times:
+Let's record a 5 Hz tone for ten seconds. We'll take one voltage measurement every 0.01 seconds and add a random error to each measurement.
 
 ```@example tutorial
 using TimeseriesTools, Unitful
@@ -36,91 +32,71 @@ x = Timeseries(tone .+ noise, t) * u"V"
 samplingrate(x), duration(x)               # 1 s⁻¹ is 1 Hz
 ```
 
-The result is a [`UnivariateTimeseries`](@ref): one variable along a time axis, [`𝑡`](@ref). The units are
-part of the series: `unit(eltype(x))` is `V`, and `unit(eltype(lookup(x, 𝑡)))` is `s`, where
-`lookup(x, 𝑡)` returns the time points.
+Our recording has one variable, the voltage, so `x` is a [`UnivariateTimeseries`](@ref).
+Notice that the sampling rate has a unit too. We took 100 samples per second.
 
 ## Plot
 
-`plot` draws the series as a line. The figure shows the first 200 samples, on a time axis in tenths of a
-second (`ds`), a unit chosen by Makie:
+Let's have a look at the first 200 samples.
 
 ```@example tutorial
 using CairoMakie, TimeseriesMakie
 plot(x[1:200]; label = "recording")
 ```
 
-- `plot` chooses `lines` for a series of one variable. The other line and point plots of Makie accept a
-  series too: `scatter`, `stairs`, `stem`, and `barplot`.
-- To plot the distribution of the values, for example with `hist`, remove the units first:
-  `hist(ustripall(x))`.
+Makie has picked deciseconds (`ds`) for the time axis. Each cycle of our tone lasts 2 ds, or 0.2 seconds.
+It's hard to tell from the plot just where one cycle ends and the next begins.
 
 ## Power spectrum
 
-In the power spectrum, the tone is a peak at 5 Hz. The second argument of [`powerspectrum`](@ref) is the
-lowest frequency to resolve, here 0.5 Hz. `plotspectrum!` draws the spectrum into an axis of your own
-figure:
+To find the tone in the recording, we can look for a peak in the [power spectrum](analysis/spectra.md).
+We'll calculate the power at intervals of 0.5 Hz.
 
 ```@example tutorial
-S = powerspectrum(x, 0.5)
+S = powerspectrum(x, 0.5u"Hz")
+nothing # hide
+```
+
+In the [quick start](../quickstart.md) we let `plotspectrum` create the figure and axis for us.
+We can also make the axis ourselves. Let's do that here and put a tick at 5 Hz.
+
+`Figure()` gives us an empty figure. We'll put an `Axis` in its first row and column, `fig[1, 1]`.
+The `!` in [`plotspectrum!`](../TimeseriesMakie/recipes.md#Spectrum) tells us that we're adding to an existing axis.
+To display the result, we end the block with `fig`.
+
+```@example tutorial
 fig = Figure()
 ax = Axis(fig[1, 1]; xticks = [1, 2, 5, 10, 20, 50])
 plotspectrum!(ax, S)
 fig
 ```
 
-[Spectra and spectrograms](analysis/spectra.md) describes the keywords of `powerspectrum` and
-`energyspectrum`, and wavelet spectrograms, which show how a spectrum changes over time.
-
-## Sampling rate
-
-`upsample` multiplies the sampling rate by a factor, and `resample` moves a series to any new time points,
-here one every 4 ms. Both evaluate a smooth curve through the samples, and need `DataInterpolations`:
-
-```@example tutorial
-using DataInterpolations
-
-y_dense = upsample(x, 4)                   # 4 times the sampling rate
-y_grid = resample(x, 4u"ms")               # one sample every 4 ms
-samplingrate(y_dense), samplingrate(y_grid)
-```
-
-`downsample` divides the sampling rate by a factor, and needs `DSP`. The function filters the series
-first, since fast components would otherwise reappear as slow ones:
-
-```@example tutorial
-using DSP
-
-y_slow = downsample(x, 5)                  # filter, then keep 1 in 5
-samplingrate(y_slow)
-```
-
-- `DSP` exports another `resample`. Once `DSP` is loaded, write `TimeseriesTools.resample` (see
-  [Names exported twice](extensions.md#Names-exported-twice)).
-- [Resampling and missing data](analysis/interpolation.md) lists all of these functions, and also covers
-  fits over several axes at once, and `impute`, which fills `NaN` and `missing` values.
+The highest peak lines up with our tick at 5 Hz.
 
 ## Filter
 
-`bandpass` keeps the frequencies between two limits, and also needs `DSP`. The band from 4 to 6 Hz
-contains the tone, but little of the noise. The figure shows the same 200 samples as before:
+To keep the peak at 5 Hz and reduce the noise on either side, we'll use a [band-pass filter](analysis/filtering.md) with cutoffs at 4 and 6 Hz.
 
 ```@example tutorial
+using DSP
 y_band = bandpass(x, [4u"Hz", 6u"Hz"])
-plot(y_band[1:200]; label = "4 to 6 Hz")
 ```
 
-[Filtering and analytic signals](analysis/filtering.md) describes `bandpass`, `highpass`, and `lowpass`,
-the Hilbert transform, the instantaneous frequency, phase, and amplitude, and [`phasestitch`](@ref), which
-joins segments at matching phases.
+Let's plot the filtered recording on top of the original tone.
+To use the same numbers for the time axis in both calls to `lines!`, we'll pass the times explicitly.
+`parent(y_band)` gives us the vector of filtered voltages and `ustrip` removes their units.
+We can put the legend in the second row of the figure to leave room for both curves.
 
-## Next pages
+```@example tutorial
+fig = Figure()
+ax = Axis(fig[1, 1]; xlabel = "Time (s)", ylabel = "Voltage (V)")
+lines!(ax, ustrip.(t[1:200]), tone[1:200]; label = "Original tone")
+lines!(ax, ustrip.(t[1:200]), ustrip.(parent(y_band)[1:200]);
+       linestyle = :dash, label = "Filtered recording")
+Legend(fig[2, 1], ax; orientation = :horizontal)
+fig
+```
 
-- [Arrays and dimensions](base/arrays.md): `ToolsArray` and `ToolsDimension`, the types behind every
-  series.
-- [Sampling, windows, and derivatives](base/utils.md): `coarsegrain`, `buffer`, `window`, `delayembed`,
-  derivatives, and circular statistics.
-- [Spike trains](analysis/spiketrains.md): types for event times, spectra of spikes, and
-  [`stoic`](@ref), which compares two spike trains.
-- [Feature extraction](analysis/features.md): describe series by a few numbers, and classify them.
-- [Extensions](extensions.md): which package to load for which function.
+Follow the crests of the dashed line. Even where the amplitudes differ, we can count the same ten cycles in the two curves.
+
+At 100 Hz we have 20 samples per cycle. To see how to change the sampling rate, have a look at [Resampling and missing data](analysis/interpolation.md).

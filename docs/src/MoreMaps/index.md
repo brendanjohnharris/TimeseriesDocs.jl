@@ -2,136 +2,119 @@
 CurrentModule = MoreMaps
 ```
 
-# [MoreMaps.jl](https://www.github.com/brendanjohnharris/MoreMaps.jl)
+# [MoreMaps.jl](https://github.com/brendanjohnharris/MoreMaps.jl)
 
-With `MoreMaps`, you choose how Julia's `map` runs: in parallel, with progress messages, over nested
-arrays, or over all combinations of several inputs. The settings are held by a `Chart`, which you pass
-to `map`.
+Suppose you have a function you'd like to apply to each column of a recording.
+How can you run the calculations in parallel and see how many are done?
 
-| Task | Page |
-|:---|:---|
-| Run a map in parallel, on several threads or machines | [Backends](backends.md) |
-| See how far a long map is, or record its time and memory | [Progress and monitoring](progress.md) |
-| Map over the elements of nested arrays | [Nested arrays](leaf.md) |
-| Map over all combinations of parameters | [Combinations of inputs](expansion.md) |
-| Write your own backend or progress logger | [Extending MoreMaps](interface.md) |
+## Installation
+
+```julia
+using Pkg
+Pkg.add("MoreMaps")
+```
 
 ## Quick start
 
-The chart goes between the function and the data. An empty `Chart()` takes the elements one after
-another. Add a backend, such as `Threaded()`, to use several threads, and a logger, such as
-`LogLogger(10)`, to print the progress:
+Start Julia with `julia -t auto` to use multiple threads.
+Let's try `MoreMaps` on a short vector first.
 
 ```@example MoreMaps
 using MoreMaps
-x = rand(100)
-
-C = Chart()                             # one element after another
-y = map(sqrt, C, x)
-
-C = Chart(Threaded())                   # on several threads
-y = map(sqrt, C, x)
-
-C = Chart(Threaded(), LogLogger(10))    # with about 10 messages
-y = map(sqrt, C, x)
+x = [1, 4, 9, 16]
+map(sqrt, x)
 ```
 
-`Threaded()` uses the threads that Julia was started with, so start Julia with `julia -t auto`.
-
-If you need only a backend or only a logger, pass it to `map` without a chart:
+To split the work between threads, insert `Threaded()` between the function and the data.
 
 ```@example MoreMaps
-using MoreMaps
-x = rand(10)
-map(sqrt, Threaded(), x)      # same as map(sqrt, Chart(Threaded()), x)
-map(sqrt, LogLogger(5), x)    # same as map(sqrt, Chart(LogLogger(5)), x)
+map(sqrt, Threaded(), x)
 ```
 
-Keep the parentheses: write `Threaded()`, not `Threaded`.
-
-## Basics
-
-A `Chart` holds four settings:
-
-| Setting | Decides | Default |
-|:---|:---|:---|
-| `backend` | how the elements are computed | `Sequential()`: one after another |
-| `progress` | how the progress is reported | `NoProgress()`: not at all |
-| `leaf` | what your function receives from a nested array | `MoreMaps.All`: each element of the outer array |
-| `expansion` | how several inputs are combined | `NoExpansion()`: element by element |
-
-Set them with keywords, or give the values alone, in any order. A value without a keyword is recognized
-by its type: a backend, a logger, a type for `leaf`, or a function for `expansion`. These three charts
-are equal:
-
-```julia
-Chart()
-Chart(backend = Sequential(), progress = NoProgress(),
-      leaf = MoreMaps.All, expansion = NoExpansion())
-Chart(Sequential(), NoProgress(), MoreMaps.All, NoExpansion())
-```
-
-With these defaults, the function is applied to each element in order, as with Julia's own `map`:
+We get the results back in the same order even if the calls finish out of order.
+Now let's add [progress messages](progress.md). We can combine the backend and the logger in a [`Chart`](@ref).
 
 ```@example MoreMaps
-using MoreMaps
-
-x = rand(10)
-C = Chart()
-y = map(sqrt, C, x)
-y == map(sqrt, x)
+C = Chart(Threaded(), LogLogger(2))
+map(sqrt, C, x)
+nothing # hide
 ```
 
-### Tuples and named tuples
-
-The inputs can also be tuples or named tuples. The result then has the same form:
-
-```@example MoreMaps
-map(x -> x^2, Chart(), (1, 2, 3))                # a tuple
-map(x -> x^2, Chart(), (a = 1, b = 2, c = 3))    # a named tuple
-```
+To see the messages without using threads, you can also write `map(sqrt, LogLogger(2), x)`.
 
 ## Time series
 
-The output has the dimensions of the first input, so an array from `TimeseriesTools` keeps its labels.
-To analyze every variable of a multivariate series in parallel, map over its slices:
+With [TimeseriesTools](../TimeseriesTools/index.md#Installation) we can calculate a [power spectrum](../TimeseriesTools/analysis/spectra.md) for each variable in a time series.
+We'll pass the columns to `map` with `eachslice` and use `LogLogger(0)` for an update after each column.
 
 ```@example MoreMaps
 using TimeseriesTools
 t = (0:999) * 0.01
-X = Timeseries(randn(1000, 4), t, Var(1:4))    # 4 variables
-S = map(x -> powerspectrum(x, 0.5), Chart(Threaded()),
-        eachslice(X; dims = Var))
-S[Var = At(2)]                                 # spectrum of variable 2
+X = Timeseries(randn(1000, 4), t, Var(1:4))
+C = Chart(Threaded(), LogLogger(0))
+S = map(x -> powerspectrum(x, 0.5), C, eachslice(X; dims = Var))
+nothing # hide
 ```
 
-`stack(S)` joins the spectra into one array with dimensions `𝑓` and `Var`.
+`S` keeps the variable labels, so we can pick out the second spectrum by its label.
+
+```@example MoreMaps
+S[Var = At(2)]
+```
+
+To put all four spectra in one array with dimensions `𝑓` and `Var`, use `stack`.
+
+```@example MoreMaps
+dims(stack(S))
+```
+
+## Basics
+
+How does `Chart` know which argument is which?
+It recognizes a [backend](backends.md) and a [progress logger](progress.md) by their types, so either order works.
+You can also use keywords.
+
+```@example MoreMaps
+C = Chart(progress = LogLogger(2), backend = Threaded())
+nothing # hide
+```
+
+A type on its own specifies where to stop in a [nested array](leaf.md) (`leaf`).
+A function specifies how to [combine the inputs](expansion.md) (`expansion`).
+
+`Chart()` runs one call at a time without printing progress.
+It takes one element from each input per call, just like Julia's `map`.
+Here are the defaults written out in full.
+
+```@example MoreMaps
+C = Chart(backend = Sequential(), progress = NoProgress(),
+          leaf = MoreMaps.All, expansion = NoExpansion())
+map(+, C, x, x)
+```
+
+### Tuples and named tuples
+
+With these defaults, mapping over a tuple gives you a tuple. A named tuple keeps its names.
+
+```@example MoreMaps
+map(x -> x^2, C, (a = 1, b = 2, c = 3))
+```
 
 ## Differences from `Base.map`
 
-- The inputs must all be arrays, all be tuples, or all be named tuples with the same names in the same order.
-  For a generator, a `zip`, or a dictionary, call `collect` first.
-- The first input sets the length of the output. If another input is longer, its extra elements are
-  ignored without a warning. If it is shorter, `map` throws a `BoundsError`.
-- The element type of the output is inferred from the function and the element types of the inputs, not
-  from the results. For example, `map(identity, Chart(), Any[1, 2.5])` returns a `Vector{Any}`, where
-  `Base.map` returns a `Vector{Real}`.
-- If the function uses a global variable that is not constant, the result can also be a `Vector{Any}`.
-  Declare the variable `const`, or narrow the result with `identity.(y)`.
+Use arrays, tuples, or named tuples as inputs. Named tuples mapped together need the same names in the same order.
+For other iterators, e.g. a generator, use `collect` first.
 
-## Related packages
+Without an expansion the first array determines the size of the result.
+Extra elements in a second vector are ignored, and a shorter vector gives a `BoundsError`.
 
-- [`ThreadsX`](https://github.com/tkf/ThreadsX.jl): parallel versions of functions from `Base`, with
-  deterministic results
-- [`OhMyThreads`](https://github.com/JuliaFolds2/OhMyThreads.jl): task-based multithreading with
-  chunking and schedulers, also available as a backend
-- [`Polyester`](https://github.com/JuliaSIMD/Polyester.jl): threading with lower overhead than
-  `Threads.@threads`, also available as a backend
-- [`Dagger`](https://github.com/JuliaParallel/Dagger.jl): dynamic task scheduling for distributed
-  computing, also available as a backend
-- [`Transducers`](https://github.com/JuliaFolds/Transducers.jl) and
-  [`Folds`](https://github.com/JuliaFolds/Folds.jl): composable reductions that run in parallel
-  automatically
-- [`ParallelProgressMeter`](https://github.com/jekyllstein/ParallelProgressMeter.jl) and
-  [`PmapProgressMeter`](https://github.com/slundberg/PmapProgressMeter.jl): progress bars for parallel
-  and `pmap` tasks
+`MoreMaps` allocates the output array before calling your function, using the input types to infer the result type.
+Compare the two element types here.
+
+```@example MoreMaps
+a = Any[1, 2.5]
+eltype(map(identity, Chart(), a)), eltype(map(identity, a))
+```
+
+A function that uses a nonconstant global can also give you an array of `Any`.
+If the global is fixed, declare it `const`. You can also try `identity.(y)` to narrow the element type of a result `y`.

@@ -2,45 +2,37 @@
 CurrentModule = TimeseriesTools
 ```
 
-# [TimeseriesTools.jl](https://www.github.com/brendanjohnharris/TimeseriesTools.jl)
+# TimeseriesTools.jl
 
-`TimeseriesTools` is the main package of the `Timeseries*` family: a data type for time series, and the
-functions that analyze such series.
+[TimeseriesTools](https://github.com/brendanjohnharris/TimeseriesTools.jl) lets you work with measurements and their times as a single Julia array.
+For example, you can select a second of data by time even if you don't know the sampling rate.
 
 ## Installation
+
+Run the following commands in Julia 1.11 or later.
 
 ```julia
 using Pkg
 Pkg.add("TimeseriesTools")
 ```
 
-`TimeseriesTools` needs Julia 1.11 or later.
+## Selecting a time interval
+
+Suppose we have a reading every quarter second. Let's select all the readings from 1 to 2 seconds.
+
+```@example intro
+using TimeseriesTools
+x = Timeseries(collect(10:22), 0:0.25:3)
+x[𝑡 = 1 .. 2]
+```
+
+We get five readings because the interval includes both endpoints.
+To enter the [time dimension](base/arrays.md#Selection-by-label) `𝑡`, type `\itt` and press Tab.
 
 ## Packages
 
-`using TimeseriesTools` also gives you the functions of the packages marked "yes" in this table. For example,
-`dims`, `lookup`, and the selectors `At`, `Near`, and `..` come from `DimensionalData`. The other packages are
-separate: install and load them yourself.
+`TimeseriesTools` reexports [TimeseriesBase](base/timeseries.md), [DimensionalData](https://github.com/rafaqz/DimensionalData.jl), and [Normalization](../Normalization/index.md).
+You can use the array types, selectors, and normalization functions from these packages as soon as you've loaded `TimeseriesTools`.
 
-| Contents | Package | Included |
-|:---|:---|:---|
-| [Labeled arrays](base/arrays.md) | [`DimensionalData`](https://github.com/rafaqz/DimensionalData.jl) | yes |
-| [Time series](base/timeseries.md), [spectrum arrays](base/spectra.md), [sampling, windows, and derivatives](base/utils.md), and [files](base/io.md) | [`TimeseriesBase`](https://github.com/brendanjohnharris/TimeseriesBase.jl) | yes |
-| [Spectra](analysis/spectra.md), [spectral fits](analysis/peaks.md), and [spike trains](analysis/spiketrains.md) | `TimeseriesTools` | yes |
-| [Normalization](../Normalization/index.md) | [`Normalization`](https://github.com/brendanjohnharris/Normalization.jl) | yes |
-| [Features](analysis/features.md) that describe a series by a short vector, for example for classification | `Catch22`, `CatchaMouse16`, `PyHCTSA`, and `TimeseriesFeatures` | no |
-| [Surrogate data](analysis/surrogates.md): randomized copies of spike trains, multivariate series, and N-dimensional arrays | `TimeseriesToolsSurrogates` | no |
-| [Plots](../TimeseriesMakie/index.md) of series, spectra, spike rasters, and trajectories | `TimeseriesMakie` | no |
-
-Some functions of `TimeseriesTools` work only after you load another package, so that `TimeseriesTools`
-itself stays light to load. For example, filters need `DSP`. Other examples are wavelets, resampling,
-point processes, and the bootstrap: see [Extensions](extensions.md).
-
-## Next pages
-
-- [Tutorial](tutorial.md): make a time series, compute its spectrum, resample it, filter it, and plot the
-  results.
-- [Time series](base/timeseries.md): make a series from your own values and times.
-- [Feature extraction](analysis/features.md): describe series by a few numbers, and classify them.
-- [TimeseriesMakie](../TimeseriesMakie/index.md): plot time series, spectra, spike rasters, and
-  trajectories.
+Some functions become available when you load another package. For example, the [tutorial](tutorial.md) uses `DSP` to filter a recording and [TimeseriesMakie](../TimeseriesMakie/index.md) to plot it.
+See [Extensions](extensions.md) for the packages to load for other analyses.

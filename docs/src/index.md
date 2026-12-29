@@ -6,7 +6,7 @@ layout: home
 hero:
   name: "TimeseriesTools"
   text: "Time-series analysis in Julia"
-  tagline: "Prepare, analyze, and plot regular, irregular, and multivariate time series."
+  tagline: "Work with measurements and their sampling times in one array."
   image:
     src: /logo.png
     alt: TimeseriesTools logo.
@@ -27,19 +27,19 @@ hero:
 features:
   - icon: 🧰
     title: TimeseriesTools
-    details: A data type for time series, and functions for spectra, spike trains, filtering, resampling, and missing data.
+    details: Create a time series, filter a recording, or compute a power spectrum.
     link: /TimeseriesTools/index
   - icon: 📈
     title: TimeseriesMakie
-    details: Makie plots of time series, spectra, spike rasters, and trajectories.
+    details: Plot a trajectory, stack traces, or draw a spike raster with Makie.
     link: /TimeseriesMakie/index
   - icon: ⚖️
     title: Normalization
-    details: Normalize arrays, combine several methods, and undo the normalization later.
+    details: Fit a normalization to one dataset and apply it to another.
     link: /Normalization/index
   - icon: 🗺️
     title: MoreMaps
-    details: Run Julia's map in parallel, with progress messages, or over nested arrays.
+    details: Map a function over nested arrays or run it in parallel and follow its progress.
     link: /MoreMaps/index
 ---
 ```
@@ -50,40 +50,7 @@ features:
 <div class="vp-doc" style="width:max(80%, min(100%, 640px)); margin:auto">
 ```
 
-## Features
-
-- **[Labeled arrays](TimeseriesTools/base/arrays.md)**: keep values, time points, spatial coordinates, units, and
-  metadata together in one array, which is built on `DimensionalData.jl`.
-- **[Kinds of time series](TimeseriesTools/base/timeseries.md)**: use separate types for regular, irregular, and
-  multivariate series, and write functions for one kind or for all kinds.
-- **[Units](TimeseriesTools/base/unitful.md)**: attach units from `Unitful.jl`, so that amplitudes, frequencies, and
-  powers stay consistent.
-- **[Dates](TimeseriesTools/base/dates.md)**: use dates as time points, also when you cut a series into windows,
-  repair its time axis, or save it to a file.
-- **[Files](TimeseriesTools/base/io.md)**: read recordings from a `.csv` file, and save a series together with its
-  times, labels, and metadata.
-- **[Spectra and spectrograms](TimeseriesTools/analysis/spectra.md)**: compute the power at each frequency, for the
-  whole series or over time.
-- **[Spectral fits](TimeseriesTools/analysis/peaks.md)**: describe a spectrum by a few parameters.
-- **[Filters](TimeseriesTools/analysis/filtering.md)**: keep one range of frequencies, and get its amplitude and phase
-  over time (the analytic signal).
-- **[Resampling and missing data](TimeseriesTools/analysis/interpolation.md)**: move a series to new time points,
-  change its sampling rate, and fill gaps.
-- **[Feature extraction and classification](TimeseriesTools/analysis/features.md)**: describe each series by a few
-  numbers, and classify time series by these numbers. The features come from separate packages, such as `Catch22.jl`.
-- **[Building feature sets](TimeseriesTools/analysis/featuresets.md)**: combine features of your own with those of
-  other packages, and compare pairs of channels.
-- **[Spike trains](TimeseriesTools/analysis/spiketrains.md)**: analyze event times, such as the spikes of a neuron.
-- **[Surrogate data](TimeseriesTools/analysis/surrogates.md)**: make randomized copies of a series, with the separate
-  package `TimeseriesToolsSurrogates.jl`.
-- **[Plots](TimeseriesMakie/recipes.md)**: draw series, spectra, spike rasters, and trajectories with `Makie.jl`.
-- **[Extensions](TimeseriesTools/extensions.md)**: load a large package, such as `DSP.jl`, only if you call a function
-  that needs this package. If you forget, the error message of most functions names the package to load.
-
 ## Gallery
-
-The current versions of the packages draw these figures when the pages are built. Each caption links to the
-page that explains the figure.
 
 ```@setup gallery
 using TimeseriesTools, TimeseriesMakie, TimeseriesToolsSurrogates, Normalization, Catch22
@@ -112,8 +79,7 @@ plot!(ax, x) # hide
 fig # hide
 ```
 
-**[A labeled series](TimeseriesTools/base/timeseries.md)**. Brown noise, stored with its times in seconds
-and its values in volts. `plot` reads both units from the series.
+[Time series](TimeseriesTools/base/timeseries.md) of brown noise. The axes take their units from the recording.
 
 ```@raw html
 </figure>
@@ -131,8 +97,7 @@ plotspectrum!(ax, powerspectrum(pink, 0.1)) # hide
 fig # hide
 ```
 
-**[Power spectrum](TimeseriesTools/analysis/spectra.md)**. The power of pink noise at each frequency.
-`plotspectrum` sets the logarithmic axes, the limits, and the labels.
+[Power spectrum](TimeseriesTools/analysis/spectra.md) of pink noise on logarithmic axes.
 
 ```@raw html
 </figure>
@@ -152,8 +117,7 @@ heatmap!(ax, times(W), freqs(W), parent(abs.(W)); colormap = :viridis) # hide
 fig # hide
 ```
 
-**[Wavelet spectrogram](TimeseriesTools/analysis/spectra.md#Wavelet-spectrograms)**. The frequencies in a
-series over time: a 5 Hz tone, joined by a 20 Hz tone at two seconds.
+[Wavelet spectrogram](TimeseriesTools/analysis/spectra.md#Wavelet-spectrograms) of two tones. The 5 Hz tone plays throughout and the 20 Hz tone starts at 2 s.
 
 ```@raw html
 </figure>
@@ -175,9 +139,7 @@ lines!(ax, analyticamplitude(xb); color = :black, linewidth = 2) # hide
 fig # hide
 ```
 
-**[Band-pass filter and envelope](TimeseriesTools/analysis/filtering.md)**. A noisy 10 Hz tone of varying
-strength (gray), its band from 8 Hz to 12 Hz (blue), and the envelope of that band, the analytic amplitude
-(black).
+[Filtering](TimeseriesTools/analysis/filtering.md) a noisy 10 Hz tone. The black line follows the amplitude of the filtered signal in blue.
 
 ```@raw html
 </figure>
@@ -198,9 +160,7 @@ axislegend(ax) # hide
 fig # hide
 ```
 
-**[Downsampling](TimeseriesTools/analysis/interpolation.md#Lower-sampling-rates)**. Two tones, at 3 Hz and
-130 Hz, after the sampling rate is reduced from 1 kHz to 100 Hz. `downsample` filters the 130 Hz tone out.
-Without the filter (dashed), the tone turns up at 30 Hz.
+[Downsampling](TimeseriesTools/analysis/interpolation.md#Lower-sampling-rates) from 1 kHz to 100 Hz. Without the filter, a 130 Hz tone appears at 30 Hz (dashed line).
 
 ```@raw html
 </figure>
@@ -224,9 +184,7 @@ axislegend(ax; position = :lb) # hide
 fig # hide
 ```
 
-**[Missing values](TimeseriesTools/analysis/interpolation.md#Missing-values)**. Two gaps, marked
-as `NaN`, and the values that `impute` fills in (crosses). The new values lie on an Akima spline, a smooth
-curve through the other samples.
+[Filling gaps](TimeseriesTools/analysis/interpolation.md#Missing-values) with `impute`. Crosses mark the interpolated values.
 
 ```@raw html
 </figure>
@@ -250,9 +208,7 @@ lines!(ax, fm, predict(m, fm); color = :crimson, linewidth = 2) # hide
 fig # hide
 ```
 
-**[MAPPLE spectral fit](TimeseriesTools/analysis/peaks.md)**. A power-law spectrum with a rhythm at 10 Hz,
-sampled at logarithmically spaced frequencies (points). The fitted model (line) is a broken power law
-plus Gaussian peaks.
+[Fitting a spectrum](TimeseriesTools/analysis/peaks.md) with `MAPPLE`. The red curve includes a peak near 10 Hz.
 
 ```@raw html
 </figure>
@@ -276,9 +232,7 @@ Legend(fig[2, 1:2], ax; orientation = :horizontal, framevisible = false) # hide
 fig # hide
 ```
 
-**[Spike spectrum and Fano factor](TimeseriesTools/analysis/spiketrains.md)**. Two random spike
-trains with the same rate: gamma renewal, which is more regular, and Poisson. Regular firing lowers the
-power at low frequencies, and the Fano factor: the variance of the spike counts divided by the mean.
+[Spike trains](TimeseriesTools/analysis/spiketrains.md) with the same mean firing rate. Compare the low-frequency power and the variability of spike counts.
 
 ```@raw html
 </figure>
@@ -300,8 +254,7 @@ spikeraster!(ax, spikes; sortby = :rate) # hide
 fig # hide
 ```
 
-**[Spike raster](TimeseriesMakie/recipes.md#Spike-raster)**. The spikes of 40 neurons, one row per neuron,
-sorted by firing rate. All neurons share a burst at four seconds.
+[Spike raster](TimeseriesMakie/recipes.md#Spike-raster) of 40 neurons ordered by spike count. Look for the burst at 4 s.
 
 ```@raw html
 </figure>
@@ -318,8 +271,7 @@ psth!(ax, reduce(vcat, spikes); binwidth = 0.25) # hide
 fig # hide
 ```
 
-**[Peri-stimulus time histogram](TimeseriesMakie/recipes.md#PSTH)**. The spikes of the same 40 neurons,
-counted together in time bins. The burst at four seconds stands out.
+[Peri-stimulus time histogram](TimeseriesMakie/recipes.md#PSTH) of the same spikes, now pooled across neurons.
 
 ```@raw html
 </figure>
@@ -342,8 +294,7 @@ shadows!(ax, xs, ys, zs; limits, color = (:gray, 0.6), linewidth = 0.7) # hide
 fig # hide
 ```
 
-**[Trajectory with shadows](TimeseriesMakie/recipes.md#Trajectory)**. A spiral in three dimensions, colored
-by speed, with its projections on the sides of the axis box.
+[Trajectory](TimeseriesMakie/recipes.md#Trajectory) of a spiral with its projections on the three axis panes.
 
 ```@raw html
 </figure>
@@ -364,8 +315,7 @@ Colorbar(fig[1, 2], p) # hide
 fig # hide
 ```
 
-**[Traces](TimeseriesMakie/recipes.md#Traces)**. The columns of a matrix as lines, shifted so that each line
-has its own lane.
+[Traces](TimeseriesMakie/recipes.md#Traces) of six sine waves with different phases, one per column of a matrix.
 
 ```@raw html
 </figure>
@@ -385,8 +335,7 @@ kinetic!(ax, tk, chirp) # hide
 fig # hide
 ```
 
-**[Kinetic](TimeseriesMakie/recipes.md#Kinetic)**. A chirp, a tone of rising frequency. The line is as wide as
-the curve leaves room for, so that dense parts stay readable.
+[Variable line width](TimeseriesMakie/recipes.md#Kinetic) for a tone of increasing frequency. The line narrows as the cycles get closer together.
 
 ```@raw html
 </figure>
@@ -404,8 +353,7 @@ trail!(ax, xs, ys; color = 1:length(xs), n_points = 300) # hide
 fig # hide
 ```
 
-**[Trail](TimeseriesMakie/recipes.md#Trail)**. A path that fades out toward its older points, for
-animations.
+[Trail](TimeseriesMakie/recipes.md#Trail) of the last 300 points of a spiral. Older points fade out.
 
 ```@raw html
 </figure>
@@ -427,8 +375,7 @@ axislegend(ax) # hide
 fig # hide
 ```
 
-**[Surrogate data](TimeseriesTools/analysis/surrogates.md)**. A surrogate is a randomized copy that keeps some
-properties of the original. An `NDAAFT` surrogate follows the power spectrum, including the peak at 8 Hz.
+[Surrogate data](TimeseriesTools/analysis/surrogates.md). The original and its `NDAAFT` surrogate both have a peak at 8 Hz.
 
 ```@raw html
 </figure>
@@ -451,9 +398,7 @@ axislegend(ax) # hide
 fig # hide
 ```
 
-**[Feature extraction](TimeseriesTools/analysis/features.md)**. Each point is one time series, described by
-two of the 22 features of `Catch22.jl`. The two features separate series with a weak rhythm in noise from
-series of noise alone.
+[Feature extraction](TimeseriesTools/analysis/features.md) with Catch22. Each point represents one recording, with or without a 2 Hz tone.
 
 ```@raw html
 </figure>
@@ -473,9 +418,7 @@ lines!(ax, times(r), collect(r)) # hide
 fig # hide
 ```
 
-**[Autocorrelation](TimeseriesTools/analysis/stats.md)**. The correlation of a series with a copy delayed by a
-lag, here for a 1 Hz rhythm in strong noise. The noise adds little beyond lag zero, while the rhythm returns
-with every period.
+[Autocorrelation](TimeseriesTools/analysis/stats.md) of a noisy 1 Hz tone. The peaks recur one second apart.
 
 ```@raw html
 </figure>
@@ -494,8 +437,7 @@ scatter!(ax, xn, yn; markersize = 6, color = (:black, 0.5)) # hide
 fig # hide
 ```
 
-**[Normalization](Normalization/index.md)**. A `Sigmoid` normalization maps the input to values between 0
-and 1.
+[Sigmoid normalization](Normalization/index.md) of a sample of normally distributed values.
 
 ```@raw html
 </figure>
@@ -512,8 +454,7 @@ nothing # hide
 
 ## Package versions
 
-These pages describe the `main` branch of each package. Every example that shows a result was run with
-these versions when the pages were built:
+The examples use the following package versions from `main`.
 
 ```@example versions
 using TimeseriesTools, TimeseriesMakie, Normalization, MoreMaps, TimeseriesToolsSurrogates, Catch22, TimeseriesFeatures, Markdown # hide
@@ -524,10 +465,7 @@ end # hide
 Markdown.parse(join(rows, "\n")) # hide
 ```
 
-A version can appear here before `Pkg.add` installs it. To see what is new in each version, read the
-changelogs of [`TimeseriesTools`](TimeseriesTools/changelog.md),
-[`TimeseriesBase`](TimeseriesTools/base/changelog.md), and [`MoreMaps`](MoreMaps/changelog.md).
-
+The latest registered versions may be older. You can follow changes in the release notes for [TimeseriesTools](TimeseriesTools/changelog.md), [TimeseriesBase](TimeseriesTools/base/changelog.md), and [MoreMaps](MoreMaps/changelog.md).
 
 ```@raw html
 </div>

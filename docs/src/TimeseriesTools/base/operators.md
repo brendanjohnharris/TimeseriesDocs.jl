@@ -4,21 +4,12 @@ CurrentModule = TimeseriesBase
 
 # Shift operators
 
-Three operators shift a series in time. Two of them move the values along the time axis, and the third
-moves the time axis itself:
-
-| Task | Operator | Typed as |
-|:---|:---|:---|
-| Move the values to a later time (lag) | [`ℬ`](@ref) | `\scrB` |
-| Move the values to an earlier time (lead) | [`ℒ`](@ref) | `\scrL` |
-| Move the time axis | [`𝒯`](@ref) | `\scrT` |
-
-`TimeseriesTools` exports all three. To type an operator, enter the code in the last column and press Tab.
+You can shift the values in a time series by a number of samples or shift the times by a fixed interval.
 
 ## Lag and lead
 
-`ℬ` is the backshift operator of time-series analysis. Each value moves to the next sample, so
-`ℬ(x)[i] == x[i-1]`, and the last value wraps around to the start:
+The backshift operator [`ℬ`](@ref) moves each value one position forward by default.
+Watch what happens to the last value.
 
 ```@example ops
 using TimeseriesTools
@@ -26,25 +17,27 @@ x = Timeseries(collect(1.0:5.0), 0.0:0.1:0.4)
 ℬ(x)
 ```
 
-`ℒ` is the inverse of `ℬ`. Each value moves to the previous sample, and the first value wraps around to the
-end:
+It appears at the beginning, since the shift is circular.
+The lead operator [`ℒ`](@ref) shifts in the opposite direction.
 
 ```@example ops
 ℒ(x)
 ```
 
-- `ℬ!` and `ℒ!` do the same, but overwrite the series.
-- All four lag and lead operators need values that can be overwritten, such as a vector. If the values are a
-  range, `collect` them first, as above.
+You can pass the number of samples as a second argument, e.g. `ℬ(x, 2)`.
+`ℬ!` and `ℒ!` overwrite the original series.
+Even the versions that make a copy need writable data, so we used `collect` on the range of values above.
 
 ## Time shift
 
-`𝒯(x, t)` adds `t` to the times, and leaves the values as they are. With one argument, `𝒯(t)` returns a
-function that shifts a series by `t`, which is convenient for mapping over several lags:
+[`𝒯`](@ref) adds an offset to the times and keeps the values in place.
+With just the offset, `𝒯` returns a function that you can apply to a series.
 
 ```@example ops
 times(𝒯(x, 1.0)), times(𝒯(-0.1)(x))
 ```
+
+In the Julia REPL, type `\scrB`, `\scrL`, or `\scrT` and press Tab to enter `ℬ`, `ℒ`, or `𝒯`, respectively.
 
 ## Reference
 

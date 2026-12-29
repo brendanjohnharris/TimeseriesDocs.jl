@@ -15,5 +15,6 @@ julia --project=docs docs/make.jl
 The first command installs the dependencies in [`docs/Project.toml`](docs/Project.toml).
 The package sources point to `main`. If you have a `docs/Manifest.toml`, Julia uses the revisions recorded there.
 
-The second command runs the Documenter examples and builds the site in `docs/build/1/`.
-For a local preview, install Node.js and npm. After the build, run `npm run docs:dev` from `docs/` to serve the Markdown in `docs/build/.documenter/`.
+The second command runs the Documenter examples, writes the Markdown to `docs/build/.documenter/`, and builds the site in `docs/build/1/`.
+
+To preview the built site with Node.js and npm, run `npm run docs:preview` from `docs/` and open the address it prints.

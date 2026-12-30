@@ -4,26 +4,10 @@ CurrentModule = TimeseriesTools
 
 # Peaks and spectral fitting
 
-Find peaks in a series or a spectrum, or describe a whole power spectrum by a few numbers: its
-slopes, and the position, width, and height of its peaks.
-
-| Task | Function | Package |
-|:---|:---|:---|
-| Find peaks | [`findpeaks`](@ref) | none |
-| Mark the samples that belong to each peak | [`maskpeaks`](@ref) | none |
-| Fit slopes and peaks to a spectrum | `fit` with [`MAPPLE`](@ref) | `Optim`, `ForwardDiff` |
-| Compare the fit with the spectrum | [`predict`](@ref), [`rsquared`](@ref) | none |
-| Read the fitted values | [`betas`](@ref), [`peakcentres`](@ref), and others | none |
-| Estimate the errors of the fitted parameters | [`stderror`](@ref), [`vcov`](@ref) | `Optim`, `ForwardDiff` |
-
 ## Finding peaks
 
-`findpeaks` returns the value of each peak, its prominence, and the interval that it spans at half its
-prominence. The prominence is the height of a peak above the higher of the two valleys that separate it
-from higher ground.
-
-This example simulates a noisy series with a 10 Hz rhythm, and finds the most prominent peak of its
-power spectrum:
+The frequency of the oscillation in this example varies between 9.5 and 10.5 Hz.
+We add [colored noise](spectra.md#Log-frequency-sampling) and compute the power spectrum at intervals of 0.05 Hz.
 
 ```@example mapple
 using TimeseriesTools, Random
@@ -33,86 +17,67 @@ t = 0:0.001:300                                 # 300 s at 1 kHz
 rhythm = sin.(ϕ)                                # 10 Hz, varies by ±0.5 Hz
 x = colorednoise(t; α = 1.5) .+ 0.5 .* rhythm   # on a 1/f^1.5 background
 S = powerspectrum(x, 0.05)
-pks, proms, widths = findpeaks(S, 20; N = 1)    # only the most prominent
+nothing # hide
+```
+
+[`findpeaks`](@ref) locates local maxima in a spectrum or time series.
+For each maximum, the *prominence* measures how far the peak rises above the surrounding values.
+On each side, find the minimum between the peak and the next point at least as high, or the edge of the spectrum.
+The prominence is the height above the higher of these two minima.
+
+Here a peak must be a maximum over 20 samples (1 Hz) on either side.
+`N = 1` keeps the most prominent peak.
+
+```@example mapple
+pks, proms, widths = findpeaks(S, 20; N = 1)
 lookup(pks, 𝑓), widths
 ```
 
-The peak lies at 9.6 Hz rather than 10 Hz, since the frequency of the rhythm wanders by ±0.5 Hz.
+The peak is at 9.6 Hz. The three results give the value, prominence, and interval at half prominence, each indexed by peak frequency.
+Use [`maskpeaks`](@ref) with the same arguments to label samples in each interval with the peak index.
 
-- The second argument is a window: a peak must be the largest value within that many samples on
-  either side. If several values are equally large, the first one counts.
-- `N` keeps the `N` most prominent peaks.
-- The values, prominences, and widths are indexed by the position of each peak, here its frequency.
-- `maskpeaks` takes the same arguments, and labels every sample with the index of the peak it belongs to.
-- Both functions also accept a multivariate series or spectrum. `dims` is the axis to search, as a number or
-  a dimension such as `𝑡`. The default is 1.
-- A gap (`NaN` or `missing`) hides the neighboring peaks. With `strict = false`, both functions skip the
-  gaps instead.
-- Both functions use [`Peaks.jl`](https://github.com/halleysfifthinc/Peaks.jl).
+For multivariate data, `dims` selects the axis to search (the first by default).
+Both functions exclude peaks next to gaps. Pass `strict = false` to skip `NaN` and `missing` values.
 
 ## Fitting a spectrum with MAPPLE
 
-[`MAPPLE`](@ref) (Adaptive Peaks and Power-Law Exponents) describes the shape of a power spectrum on
-logarithmic axes: a line with breaks, where its slope changes, and with peaks on top. Use it to turn a
-measured spectrum into a few numbers: the slope of each segment of the line, the frequencies where the
-slope changes, and the center, width, and height of each peak. If you only need the positions of the
-peaks, `findpeaks` is enough.
-
-A straight segment on logarithmic axes is a power law, and its slope is the exponent `β`. For example,
-power that falls as 1/f^1.5 has an exponent of -1.5. The whole line is called a broken power law. Its
-slope changes smoothly from one segment to the next, and each peak is a Gaussian.
+The most prominent maximum need not lie at the center of a broad peak.
+To estimate the center and width, [`MAPPLE`](@ref) fits Gaussian peaks on a power-law background.
+On logarithmic axes the background consists of straight segments with smooth transitions between slopes.
+The simulated noise has a spectrum proportional to ``1/f^{1.5}``, so we expect one segment with slope −1.5.
 
 ### Preparing the spectrum
 
-Select a range of frequencies that starts above zero, and pass it through [`logsample`](@ref), which
-averages the spectrum in bins of equal width on a logarithmic axis:
+The fit minimizes the sum of squared differences in log-10 power.
+At a spacing of 0.05 Hz, the range from 10 to 100 Hz contains ten times as many intervals as the range from 1 to 10 Hz.
+To give both ranges similar weight, select positive frequencies and [average in logarithmic bins](spectra.md#Log-frequency-sampling).
 
 ```@example mapple
 Slog = logsample(S[𝑓 = 1 .. 200])
 length(S), length(Slog)
 ```
 
-- The fit minimizes the squared differences in log-10 power, summed over all samples. Without `logsample`,
-  most samples lie at high frequencies, where the spectrum is noisy, and they dominate the result.
-- The range must start above zero, since zero has no logarithm.
-- The lower end of the range sets the width of the bins (see
-  [Log-frequency sampling](spectra.md#Log-frequency-sampling)). Here, 1 Hz is twenty times the resolution
-  of 0.05 Hz, which gives bins about 0.02 decades wide. A decade is a factor of ten in frequency.
-- The fit needs plain numbers. If the spectrum has units, as in the [Quick start](../../quickstart.md),
-  use `logsample(ustripall(S)[𝑓 = 1 .. 50])`. The range is in Hz only if the times were in seconds.
-- You can skip `logsample` if you set `w = true` (see [Controlling the fit](#Controlling-the-fit)), but
-  the fit is then much slower. The peak detection ignores these weights, so it takes spikes of noise for
-  peaks unless you set `peaks`.
+If the spectrum has units, strip them with `ustripall(S)` before selecting frequencies.
+Interpret the fitted frequencies in the original frequency units even when the model displays Hz.
 
 ### Running the fit
 
-Load [`Optim`](https://github.com/JuliaNLSolvers/Optim.jl) and `ForwardDiff`, which optimize the
-parameters. `fit` then chooses the number of segments, finds the peaks, and returns the fitted model:
+Load [Optim](https://github.com/JuliaNLSolvers/Optim.jl) and `ForwardDiff` to refine the parameter estimates.
+By default, `fit` tries backgrounds with one, two, and three segments.
+For each background, `fit` detects peaks in the residuals and refines the background and peaks together.
 
 ```@example mapple
 using Optim, ForwardDiff
 m = fit(MAPPLE, Slog)
 ```
 
-The model has one segment (a component in the output), with the exponent of the simulated background,
-and two peaks. The peak at 10 Hz is the rhythm. The bump near 2 Hz is about as high, but the background
-is ten times higher there, so the bump raises the spectrum by 7%, against 64% at 10 Hz. To leave out such
-bumps, set `peaks = 1`, which keeps only the strongest peak, or raise `peak_threshold`: here, 8 removes
-the bump.
-
-- `fit` tries 1 to `max_components` segments, and keeps the number with the best Bayesian information
-  criterion (BIC), which weighs the quality of a fit against its number of parameters.
-- For each number of segments, the peaks are detected in what remains after the line is subtracted.
-- With `Optim` and `ForwardDiff` loaded, each of these fits is refined before the comparison, so the
-  returned model needs no further refinement. Without them, you get only a rough fit, usually with one
-  segment.
+The model with the lowest Bayesian information criterion (BIC) has one segment and two peaks.
+Without `Optim` and `ForwardDiff` the result is a rough estimate with the same initial slope for all segments.
 
 ### Quality of the fit
 
-[`predict`](@ref) evaluates the fitted model at the frequencies you pass, here to draw it over the
-spectrum. [`rsquared`](@ref) returns the coefficient of determination R², and
-[`mapple_residuals`](@ref) the difference between the spectrum and the model at each frequency. Both are
-computed from the log-10 power.
+[`predict`](@ref) evaluates the fitted model at the frequencies of the binned spectrum.
+[`rsquared`](@ref) and [`mapple_residuals`](@ref) give the coefficient of determination and residuals in log-10 power.
 
 ```@example mapple
 using CairoMakie, TimeseriesMakie
@@ -120,7 +85,7 @@ f = collect(lookup(Slog, 𝑓))
 fig = Figure()
 ax = Axis(fig[1, 1]; xscale = log10, yscale = log10,
           xlabel = "Frequency (Hz)", ylabel = "Power",
-          title = "R² = $(round(rsquared(m, Slog); digits = 3))")
+          title = "R² = $(round(rsquared(m, Slog); digits = 5))")
 scatter!(ax, f, collect(parent(Slog)); label = "spectrum")
 lines!(ax, f, predict(m, f); color = :crimson, linewidth = 2,
        label = "MAPPLE")
@@ -128,56 +93,36 @@ axislegend(ax)
 fig
 ```
 
+The fitted curve rises above the background near 10 Hz.
+The second peak, near 2 Hz, is barely visible on this scale.
+
 ### Fitted values
 
-These functions return one value per segment or per peak, either in the units of the spectrum or as the
-parameter in the printed model:
-
-| Value | In the units of the spectrum | As a parameter |
-|:---|:---|:---|
-| Exponent of each segment | [`betas`](@ref) | `betas` |
-| Frequency where each segment ends | [`breakfrequencies`](@ref) | [`breakpoints`](@ref) |
-| Center of each peak | [`peakcentres`](@ref) | [`peakfreqs`](@ref) |
-| Width of each peak | [`peakbandwidths`](@ref) | [`peaksigmas`](@ref) |
-| Height of each peak | [`peakheights`](@ref) | [`peakamplitudes`](@ref) |
-
-For the model `m`:
+[`betas`](@ref) gives the slope of each segment and [`breakfrequencies`](@ref) gives the frequency at which each segment ends.
 
 ```@example mapple
 betas(m), breakfrequencies(m)
 ```
 
+The fitted slope is close to −1.5. The last frequency marks the upper end of the fit, so a single entry means there is no change in slope.
+
+[`peakparams_hz`](@ref) returns the center frequencies, full widths at half maximum, and heights above the background.
+
 ```@example mapple
-peakcentres(m)
+peakparams_hz(m)
 ```
 
-- The last value of `breakfrequencies` is never a break. The fit holds this value at the top of the
-  fitted range, here 204 Hz, to show where the fit ends.
-- The parameters for frequencies and heights are in log-10 units.
-- `peakbandwidths` returns the full width at half maximum. `peaksigmas` returns the parameter `log_σ`, which is
-  `atanh(σ / f)` for a peak at frequency `f` with standard deviation `σ`.
+The two peaks have similar heights, but the background power is much higher at 2 Hz.
+Only the broader peak, centered near 10.1 Hz, corresponds to the simulated oscillation.
 
 ### Controlling the fit
 
-`fit` chooses the segments and the peaks, and [`fit!`](@ref) refines a fitted model in place. These
-keywords control them:
+With automatic peak detection, `peak_threshold` sets the minimum prominence in robust standard deviations of the residuals (default 5).
+To keep only the most prominent peak, set `peaks = 1`.
 
-| Keyword | Function | Meaning |
-|:---|:---|:---|
-| `max_components` | `fit` | Largest number of segments to try |
-| `components` | `fit` | Number of segments, if you want to set it |
-| `peaks` | `fit` | Number of peaks to keep, the strongest first |
-| `peak_threshold` | `fit` | How far a peak must stand out from the noise |
-| `window` | `fit` | Samples on either side to compare a peak with |
-| `w` | `fit`, `fit!` | `true` weights the samples by their spacing |
-| `fix` | `fit!` | Parameters to hold at given values |
-| `multistart` | `fit!` | Number of extra fits from random starting values |
-| `iterations` | `fit!` | Largest number of steps of the optimizer |
-
-`fit` takes the keywords of `fit!` in `refine`, as in `refine = (; multistart = 4)`.
-
-If you set `components`, `fit` returns a rough fit for `fit!` to refine. This example uses one segment
-and one peak, and holds the exponent at -1.5:
+Specifying the number of segments changes how the model is fitted.
+For example, `components = 1` gives an initial estimate for a single segment.
+Use [`fit!`](@ref) to refine the model in place, here with the slope fixed at −1.5.
 
 ```@example mapple
 m2 = fit(MAPPLE, Slog; components = 1, peaks = 1)   # a rough fit
@@ -185,68 +130,66 @@ fit!(m2, Slog; w = true, fix = ["components[1].β" => -1.5])
 betas(m2), peakcentres(m2)
 ```
 
-With `w = true`, each sample is weighted by the width of its bin on the logarithmic frequency axis (see
-[`logweights`](@ref)). Set `w` if the samples are not evenly spaced on that axis, since the fit otherwise
-follows the range where they are densest.
+`w = true` weights each squared residual by the [local spacing in log frequency](@ref logweights).
+The initial peak detection ignores the weights, so noise in an unbinned spectrum can still give spurious peaks.
+
+When `components` is an integer, pass `w` to `fit!`. Passing it to `fit` gives an `ArgumentError`.
+
+Automatic selection (`components = :auto`) includes refinement. Pass `w` directly to `fit` and group the other options in `refine`.
+For example, `refine = (; multistart = 4)` adds four fits from random starting values.
 
 ### Fixed parameters
 
-`fix` holds parameters at values that you choose, for example a slope known from theory, or a break
-frequency shared by a set of fits. Each value is paired with the label of its parameter:
+[`freelabels`](@ref) lists the names of the free parameters in a fitted model.
 
-```julia
-fix = ["components[1].β" => -2.0]
-fit(MAPPLE, Slog; refine = (; fix))
+```@example mapple
+freelabels(m, Slog)
 ```
 
-- [`freelabels`](@ref) lists the labels: `freelabels(m, Slog)`.
-- Frequencies and amplitudes are in log-10 units: `"components[1].log_f_stop" => log10(30)` holds a
-  break at 30 Hz, in a model with at least two segments.
-- The width of a peak is `atanh(σ / f)`, as [above](#Fitted-values): `"peaks[1].log_σ" => atanh(1 / 10)`
-  holds a standard deviation of 1 Hz for a peak at 10 Hz.
-- A held parameter is left out of the optimization, rather than limited to a narrow interval, and does
-  not count as a parameter in the BIC.
-- If a label does not exist for some numbers of segments, `fit` skips the label there, so one `fix` can
-  serve the whole comparison. A label that never exists throws an error.
+Pair each name in `fix` with a value in the units of the model parameters.
+The model stores frequencies and amplitudes as base-10 logarithms.
+For example, `"components[1].log_f_stop" => log10(30)` fixes the first break at 30 Hz in a model with at least two segments.
+For a Gaussian centered at frequency `f` with standard deviation `σ`, the width parameter `log_σ` is `atanh(σ / f)`.
+
+With automatic segment selection, pass the pairs to `fit` inside `refine`, e.g., `refine = (; fix = ["components[1].β" => -1.5])`.
+Each label applies only to models containing that parameter. If no candidate contains the parameter, `fit` throws an error.
+Fixed parameters do not contribute to the BIC penalty.
 
 ### Uncertainty
 
-[`stderror`](@ref) returns the standard error of each parameter, and [`vcov`](@ref) the covariance matrix
-of all fitted parameters:
+[`stderror`](@ref) estimates standard errors in the same units as the fitted parameters.
+Use [`vcov`](@ref) for the covariance matrix. Both functions require `Optim` and `ForwardDiff`.
 
 ```@example mapple
 se = stderror(m, Slog)
 se.log_A, se.components[1].β
 ```
 
-!!! warning "Errors for an averaged spectrum"
-    Both functions assume independent residuals, but the residuals of an averaged spectrum are strongly
-    correlated, so the errors are too small. Read the warnings in the docstrings of both functions before
-    you report these errors.
-
-- The errors are asymptotic, which means that they hold for a large number of samples. They are
-  computed from the Hessian, the curvature of the sum of squared residuals at the optimum.
-- Neither function knows how the model was fitted, so pass the same `w` and `fix` as to the fit. Held
-  parameters then have zero error.
-- `freelabels` with the same `fix` lists the fitted parameters, in the order of the covariance matrix.
-
-In the model `m2`, the exponent was held, so its error is zero:
+For `m2`, pass the same `w` and `fix` as in the fit.
 
 ```@example mapple
 se2 = stderror(m2, Slog; w = true, fix = ["components[1].β" => -1.5])
 se2.log_A, se2.components[1].β
 ```
 
+The fixed slope has zero standard error. Use `freelabels` with the same `fix` to find the order of the free parameters in the covariance matrix.
+
+!!! warning "Errors for an averaged spectrum"
+    These estimates assume independent residuals of equal variance.
+    Positive correlations between adjacent bins can lead to underestimated errors.
+    To estimate variation across recordings, resample independent recordings and repeat the fit.
+
 ### Plain vectors
 
-[`fit_mapple`](@ref) fits vectors of log-10 frequencies and log-10 power. The first call returns a rough
-fit, and the second refines it, with the same keywords as `fit!`:
+[`fit_mapple`](@ref) takes vectors of log-10 frequencies and log-10 power.
+To refine the initial estimate with the options of `fit!`, pass the estimate as the third argument.
 
-```julia
+```@example mapple
 f = collect(lookup(Slog, 𝑓))
 log_f, log_s = log10.(f), log10.(parent(Slog))
 init = fit_mapple(log_f, log_s; components = 1)
-fit_mapple(log_f, log_s, init; fix = ["components[1].β" => -2.0])
+params = fit_mapple(log_f, log_s, init; fix = ["components[1].β" => -2.0])
+params.components[1].β
 ```
 
 ## Reference

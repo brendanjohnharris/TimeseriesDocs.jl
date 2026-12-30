@@ -4,59 +4,51 @@ CurrentModule = TimeseriesTools
 
 # Spike trains
 
-A spike train holds the times at which a neuron fires. The functions on this page make and simulate spike
-trains, and measure their firing rate, spectrum, variability, and similarity.
+[`spiketrain`](@ref) constructs a [`SpikeTrain`](@ref) from a vector of spike times.
 
-| Task | Function | Package |
-|:---|:---|:---|
-| Make a spike train from spike times | [`spiketrain`](@ref) | none |
-| Get the spike times of a train | [`spiketimes`](@ref) | none |
-| Simulate a spike train | [`gammarenewal`](@ref), [`pointprocess!`](@ref) | `Distributions` |
-| Estimate the firing rate over time | [`TimeseriesTools.convolve`](@ref) | none |
-| Compute the spectrum | [`powerspectrum`](@ref) | none |
-| Measure the variability of spike counts | [`fano_factor`](@ref) | none |
-| Compare two trains | [`sttc`](@ref), [`stoic`](@ref) | none |
+```@example spike
+using TimeseriesTools
+spiketrain([0.1, 0.25, 0.4])
+```
 
-## Making a spike train
+Every value is `true` (displayed as `1`), since each time point marks a spike.
+A binned train has a value for every time step, with `false` in the empty bins.
 
-`spiketrain` makes a spike train from a vector of spike times, for example `spiketrain([0.1, 0.25, 0.4])`.
-The result is a [`SpikeTrain`](@ref): a series of `Bool` values, where `true` marks a spike. The time axis
-holds only the spike times, so every value is `true`.
+```@example spike
+binned = Timeseries([false, true, false, true, true], 0:0.1:0.4)
+spiketimes(binned)
+```
 
-- `spiketimes` returns the times of the spikes.
-- A [`MultivariateSpikeTrain`](@ref) is a `Bool` matrix over time and neuron.
-- A binned train has a `Bool` for every time step, not only for the spikes, and so does each column of a
-  `MultivariateSpikeTrain`. The functions below also accept this form, and count only the `true` values as
-  spikes.
-- To plot spike trains, pass a vector of trains to `spikeraster` (see
-  [Recipes](../../TimeseriesMakie/recipes.md#Spike-raster)).
+[`spiketimes`](@ref) returns the times of the three occupied bins.
+For several neurons on the same time axis, a [`MultivariateSpikeTrain`](@ref) has one column per neuron.
+If the time axes differ, pass a vector of trains to [`spikeraster`](../../TimeseriesMakie/recipes.md#Spike-raster).
 
 ## Simulated spike trains
 
-With `Distributions` loaded, `gammarenewal` simulates a renewal process: the intervals between spikes are
-independent draws from one distribution, here a gamma distribution. In this example, a shape of 2 and a
-scale of 25 ms give a mean interval of 50 ms:
+Load `Distributions` to simulate spikes with [`gammarenewal`](@ref).
+The intervals between successive spikes are independent draws from a gamma distribution.
+Here we measure time in seconds and use a shape of 2 and a scale of 0.025 s.
 
 ```@example spike
-using TimeseriesTools, Distributions, Random, Statistics
+using Distributions, Random, Statistics
 Random.seed!(0)
 st = gammarenewal(400, 2.0, 0.025)   # 400 spikes, shape 2, scale 25 ms
 ```
 
-The first spike times are:
+The 400 spikes span about 20 s. The first few times illustrate the uneven spacing.
 
 ```@example spike
 spiketimes(st)[1:5]
 ```
 
-The mean rate, in spikes per second, is close to one over the mean interval:
+The mean interval of the distribution is the shape times the scale, or 50 ms.
+The corresponding mean firing rate is 20 spikes per second.
 
 ```@example spike
 count(st) / duration(st)
 ```
 
-For any other distribution of intervals, `pointprocess!` fills a vector with the spike times of a renewal
-process:
+For another distribution of intervals, such as a lognormal distribution, use [`pointprocess!`](@ref) to fill a vector with spike times.
 
 ```@example spike
 ts = zeros(400)
@@ -66,19 +58,21 @@ spiketrain(ts)
 
 ## Firing rate
 
-`TimeseriesTools.convolve` smooths a spike train with a kernel, and returns a function of time that gives the
-estimated rate. The function is not exported, so write the package name:
+To estimate the rate at a given time, use [`TimeseriesTools.convolve`](@ref).
+By default the returned function sums Gaussians centered on the spike times.
 
 ```@example spike
 rate = TimeseriesTools.convolve(st, 0.05)    # a Gaussian of width 50 ms
 rate(1.0)                                    # the rate at 1 s
 ```
 
+The width of the Gaussian sets the time scale over which nearby spikes contribute to the estimate, here 50 ms.
+
 ## Spike spectra
 
-`powerspectrum` and [`energyspectrum`](@ref) accept a spike train and a range of frequencies, and offer two
-methods. The first, `method = :schild`, evaluates the Fourier transform of the spike times directly at
-these frequencies (Schild, 1982):
+[`powerspectrum`](@ref) and [`energyspectrum`](@ref) take a spike train and a range of frequencies.
+Use `method = :schild` to compute the spectrum directly from the spike times (Schild, 1982).
+We start at 0.5 Hz to exclude the peak at zero due to the mean firing rate.
 
 ```@example spike
 using CairoMakie, TimeseriesMakie
@@ -90,8 +84,9 @@ lines!(ax, S)
 fig
 ```
 
-One train gives a noisy estimate, as here. The average over independent trains shows the shape. This example
-compares a gamma renewal process of shape 2 with a Poisson process (shape 1) of the same mean interval:
+The power varies considerably between adjacent frequencies for this single train.
+To compare two processes with the same mean firing rate, we average the spectra of 100 trains from each process.
+A gamma distribution with shape 1 and scale 50 ms gives the exponential intervals of a Poisson process.
 
 ```@example spike
 spec(st) = powerspectrum(st, fs; method = :schild)
@@ -107,32 +102,33 @@ axislegend(ax; position = :rb)
 fig
 ```
 
-The gamma process is more regular than the Poisson process, so its power at low frequency is only half of its
-power at high frequency.
+The gamma process with shape 2 has more regular intervals and less low-frequency power than the Poisson process.
+Above about 20 Hz the two spectra largely overlap.
 
-- Start the range above zero, since the large value at zero comes from the mean rate, not from the timing
-  of the spikes.
-- Both methods rescale the power spectrum: its integral over the given range, counting negative
-  frequencies too, is about the mean rate. Compare levels only between spectra with the same range and
-  method.
-- If the spike times have units, give the frequencies a unit too, as in `(0.5:0.5:60)u"Hz"`.
-- `spikefft(fs, st)` returns the complex Fourier transform of the spike times, for example for its phase.
+Use the same frequency range and method for both processes.
+The power spectral density integrates to the firing rate over the specified range when the corresponding negative frequencies are included.
+For spike times with units, give the frequencies units as well, e.g., `(0.5:0.5:60)u"Hz"` with `Unitful` loaded.
+Use `spikefft(fs, st)` for the complex Fourier transform.
 
-### Default method
-
-Without `method`, the result is the spectrum of the train after smoothing with a Gaussian of width
-`σ = 0.005` (5 ms). Relative to low frequencies, this smoothing halves the power near 26 Hz, and leaves
-about 3% at 60 Hz.
-
-For another width, pass a function that measures the overlap of two trains, such as
-`method = stoic(; σ = 0.01)`. Such a method needs a range that starts at zero, so drop the first value
-afterwards: `powerspectrum(st, 0:0.5:60; method = stoic(; σ = 0.01))[2:end]`.
+!!! info "Smoothing"
+    By default, `powerspectrum` smooths the spikes with a Gaussian of standard deviation 0.005 time units (5 ms for times with units).
+    For times in seconds, smoothing attenuates power at 26 Hz by about half relative to low frequencies.
+    To change the width, pass an overlap function, e.g., `powerspectrum(st, 0:0.5:60; method = stoic(; σ = 0.01))`.
+    The frequency range must then start at zero. Omit the first value of the result to exclude the mean rate.
 
 ## Variability
 
-`fano_factor` returns the variance of the spike counts divided by their mean, for bins of a given width. A
-value of 1 is Poisson-like, and a renewal process with regular intervals gives a lower value. This example
-compares the gamma and Poisson processes of the previous section:
+The [Fano factor](@ref fano_factor) is the variance of the spike counts in equal time bins divided by the mean count.
+For the original train, we use bins one second wide. If the spike times have units, give the bin width a time unit too.
+
+```@example spike
+using Unitful
+fano_factor(spiketimes(st) * u"s", 1u"s")
+```
+
+The ratio is about 0.43, below the value of 1 for a Poisson process.
+Omit the bin width to obtain a series indexed by 100 logarithmically spaced widths.
+For each of the two new trains below, the smallest width is the mean interval between spikes.
 
 ```@example spike
 F_gamma = fano_factor(gammarenewal(4000, 2.0, 0.025))
@@ -146,24 +142,15 @@ axislegend(ax; position = :lt)
 fig
 ```
 
-- If you give no bin widths, as here, `fano_factor` uses a hundred of them, logarithmically spaced from
-  the mean interval to a tenth of the time from the first to the last spike. The result is a series over
-  bin width.
-- `fano_factor` needs spike times without units, which `ustripall(st)` returns.
-- The widest bins leave only ten counts for the variance, so the right end of each curve is noisy.
+For bins near 1 s wide, the gamma process gives a Fano factor close to 0.5.
+The estimates fluctuate more at the right of the plot, where the widest bins each span a tenth of the recording.
+Only ten counts then contribute to the variance.
 
 ## Pairwise similarity
 
-Two functions measure how closely two spike trains follow each other:
-
-- `sttc` is the spike-time tiling coefficient (Cutts & Eglen, 2014): the fraction of spikes in each train
-  that fall within `Δt` of a spike in the other, corrected for the fraction of time that these windows
-  cover.
-- `stoic` is the overlap-integral coefficient (Schreiber et al., 2003): the normalized inner product of
-  the two trains, after convolution with a Gaussian of width `σ`.
-
-This example compares `st` with a copy whose spikes are each moved at random, by about 3 ms (first number), and
-with an independent train (second number):
+The [spike-time tiling coefficient](@ref sttc) measures how often a spike in one train falls within `Δt` of a spike in the other.
+The coefficient corrects for the fraction of time covered by these intervals (Cutts & Eglen, 2014).
+Here we compare `st` with a copy whose spike times have been shifted by random amounts (standard deviation 3 ms), then with an independent train.
 
 ```@example spike
 jittered = spiketrain(spiketimes(st) .+ 0.003 .* randn(length(st)))
@@ -171,36 +158,33 @@ independent = gammarenewal(400, 2.0, 0.025)
 sttc(st, jittered; Δt = 0.01), sttc(st, independent; Δt = 0.01)
 ```
 
+At a tolerance of 10 ms the coefficient is 1 for the shifted copy and close to zero for the independent train.
+
+The overlap-integral coefficient [`stoic`](@ref) compares the firing rates after smoothing each train with a Gaussian.
+The coefficient is the normalized inner product of the two rates (Schreiber et al., 2003).
+
 ```@example spike
 stoic(st, jittered; σ = 0.01), stoic(st, independent; σ = 0.01)
 ```
 
-- `sttc` is corrected for chance, so independent trains score near zero.
-- `stoic` is an inner product of smoothed rates, which are never negative. Two independent trains at the
-  same rate therefore score well above zero. Compare the score with surrogates (randomized copies of the
-  train, see [Surrogates](surrogates.md)) rather than with zero.
-- Both functions accept spike trains, or plain vectors of sorted spike times.
-- For a vector of trains, both functions return the matrix of all pairs.
+Even the independent pair has an overlap of about 0.52, since the two rates can be positive at the same time.
+To estimate the overlap due to chance, use a [surrogate test](surrogates.md#Testing-a-hypothesis) with `RandomJitter` or `GammaRenewal` from `TimeseriesToolsSurrogates`.
+
+Both `sttc` and `stoic` accept two trains or two sorted vectors of spike times.
+A vector of trains gives a matrix of pairwise similarities.
 
 ### Distances between spikes
 
-[`closeneighbours`](@ref) returns the distances that underlie these measures, as a sparse matrix with one
-entry for every pair of spikes within `Δt` of each other. The arguments are two spike trains, or two sorted
-vectors of spike times:
+[`closeneighbours`](@ref) stores the absolute time differences for pairs of spikes at most `Δt` apart in a sparse matrix.
 
 ```@example spike
 using SparseArrays
 D = closeneighbours(st, jittered; Δt = 0.01)
-size(D), nnz(D)      # nnz counts the pairs
+size(D), nnz(D)
 ```
 
-`nnz` also counts the pairs at distance zero, which `count(!iszero, D)` leaves out.
-
-## Surrogates
-
-The surrogate methods `RandomJitter` and `GammaRenewal` for spike trains are in a separate package,
-[TimeseriesToolsSurrogates.jl](https://github.com/brendanjohnharris/TimeseriesToolsSurrogates.jl). See
-[Surrogates](surrogates.md).
+There are more pairs than spikes in `st`, since a spike can have several neighbors within 10 ms.
+`nnz` counts even pairs with a time difference of zero.
 
 ## Reference
 
@@ -217,7 +201,3 @@ spikefft
 TimeseriesTools.convolve
 fano_factor
 ```
-
-The types [`SpikeTrain`](@ref), [`UnivariateSpikeTrain`](@ref), and
-[`MultivariateSpikeTrain`](@ref) are documented with the other
-[time-series types](../base/timeseries.md#Reference).
